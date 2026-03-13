@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #060814;
-  --bg-secondary: #0A0A16;
-  --bg-card: rgba(14, 14, 25, 0.7);
-  --bg-card-hover: rgba(22, 22, 38, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-default: rgba(255, 255, 255, 0.15);
-  --border-glow: rgba(168, 85, 247, 0.3);
+  --bg-primary: #0A0A0F;
+  --bg-secondary: #0F0F1A;
+  --bg-card: rgba(18, 18, 29, 0.4);
+  --bg-card-hover: rgba(25, 25, 42, 0.5);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border-default: rgba(255, 255, 255, 0.1);
+  --border-glow: rgba(168, 85, 247, 0.25);
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
-  --text-muted: #64748B;
+  --text-muted: #475569;
   --accent: #8B5CF6;
-  --accent-hover: #D946EF;
-  --accent-glow: rgba(217, 70, 239, 0.4);
+  --accent-hover: #A855F7;
+  --accent-glow: rgba(168, 85, 247, 0.3);
   --green: #22C55E;
-  --yellow: #EAB308;
+  --yellow: #F59E0B;
   --red: #EF4444;
 }
 
@@ -61,13 +61,12 @@ body {
 /* Utility Classes */
 .glass-card {
   background-color: var(--bg-card);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
   border: 1px solid var(--border-subtle);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 15px 40px -15px rgba(0, 0, 0, 0.6);
   position: relative;
-  overflow: hidden;
 }
 
 .glass-card::before {
@@ -77,16 +76,16 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(to bottom right, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), transparent 40%);
   pointer-events: none;
   z-index: 1;
 }
 
 .glass-card:hover {
   background-color: var(--bg-card-hover);
-  border-color: var(--border-glow);
-  box-shadow: 0 0 25px rgba(168, 85, 247, 0.15), inset 0 0 10px rgba(168, 85, 247, 0.05);
-  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.8), inset 0 0 10px rgba(255, 255, 255, 0.02);
+  transform: translateY(-3px);
 }
 
 .glass-panel {

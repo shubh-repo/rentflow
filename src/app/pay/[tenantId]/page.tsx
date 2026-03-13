@@ -43,7 +43,8 @@ function TenantPaymentContent() {
             property: tenant.property || 'Assigned Property',
             amount: amountNum.toString(),
             status: 'Paid',
-            method: 'Direct (Manual)'
+            method: 'Direct (Manual)',
+            transaction_ref: refNumber
         });
         setStep("success");
     };
@@ -53,14 +54,15 @@ function TenantPaymentContent() {
             amount: amountNum,
             title: "Rent Payment - " + tenant.name,
             description: `Paying Monthly Rent for ${tenant.property}`,
-            onSuccess: () => {
+            onSuccess: (paymentId: string) => {
                 updateTenantRentStatus(tenant.id, 'Paid');
                 payRent({
                     tenant: tenant.name,
                     property: tenant.property || 'Assigned Property',
                     amount: amountNum.toString(),
                     status: 'Paid',
-                    method: 'Online'
+                    method: 'Online',
+                    transaction_ref: paymentId
                 });
                 setStep("success");
             }
@@ -131,117 +133,182 @@ function TenantPaymentContent() {
     }
 
     return (
-        <div className="min-h-screen pb-12 pt-8 px-4 flex justify-center">
-            <div className="max-w-md w-full space-y-6">
+        <div className="min-h-screen bg-[#050508] pb-10 pt-4 px-4 flex justify-center selection:bg-purple-500/30">
+            <div className="max-w-md w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
                 
                 {/* Header */}
-                <div className="text-center mb-8">
-                    <img src="/logo.png" alt="RentFlow" className="w-12 h-12 mx-auto mb-4 opacity-80" />
-                    <h1 className="text-2xl font-bold text-white flex items-center justify-center gap-2"><Receipt className="w-5 h-5 text-purple-400" /> Rent Payment</h1>
-                    <p className="text-sm text-gray-500 mt-1">Welcome back, {tenant.name.split(' ')[0]}</p>
+                <div className="text-center pt-4">
+                    <div className="relative inline-block group">
+                        <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-1000"></div>
+                        <div className="relative p-2.5 bg-[#0A0A10] border border-white/10 rounded-xl mb-3 group-hover:border-white/20 transition-colors shadow-2xl">
+                            <Building2 className="w-6 h-6 text-white" />
+                        </div>
+                    </div>
+                    <h1 className="text-2xl font-bold font-display text-white tracking-tight flex items-center justify-center gap-2">
+                        Rent Payment
+                    </h1>
+                    <p className="text-gray-500 mt-1 text-[13px] font-medium tracking-wide">Secure Portal for <span className="text-gray-300 font-semibold">{tenant.name}</span></p>
                 </div>
 
                 {/* Amount Due Card */}
-                <div className="glass-card p-6 rounded-2xl border border-white/10 relative overflow-hidden">
-                    <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
-                    <p className="text-xs text-gray-500 uppercase tracking-widest font-semibold mb-3">Amount Due</p>
-                    <div className="flex items-center gap-1 mb-4">
-                        <IndianRupee className="w-6 h-6 text-white" />
-                        <span className="text-4xl font-bold text-white tracking-tight">{amountNum.toLocaleString()}</span>
-                    </div>
-                    
-                    <div className="flex items-center gap-2 text-sm text-gray-300">
-                        <Building2 className="w-4 h-4 text-gray-500" />
-                        <span>{tenant.property}</span>
+                <div className="relative group overflow-hidden">
+                    <div className="absolute -inset-[0.5px] bg-gradient-to-b from-white/10 to-transparent rounded-[2rem] pointer-events-none" />
+                    <div className="glass-card p-8 rounded-[2rem] border border-white/5 relative overflow-hidden bg-gradient-to-br from-white/[0.04] to-transparent shadow-2xl">
+                        {/* Interactive glow effect */}
+                        <div className="absolute -top-10 -right-10 w-32 h-32 bg-purple-600/10 rounded-full blur-[40px] animate-pulse" />
+                        <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-blue-600/10 rounded-full blur-[40px] animate-pulse" />
+                        
+                        <div className="flex flex-col items-center text-center space-y-1 relative z-10">
+                            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.25em] mb-3 opacity-80">Current Amount Due</p>
+                            <div className="flex items-baseline gap-1 animate-in zoom-in-95 duration-1000">
+                                <span className="text-2xl font-light text-gray-400">₹</span>
+                                <span className="text-5xl sm:text-6xl font-black text-white tracking-tighter tabular-nums text-glow">
+                                    {amountNum.toLocaleString()}
+                                </span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2 mt-5 px-3.5 py-1.5 bg-white/5 border border-white/10 rounded-full backdrop-blur-md">
+                                <Zap className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400/20" />
+                                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Due for {new Date().toLocaleString('default', { month: 'long' })}</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                {/* Online Payment Option */}
+                {/* Online Payment */}
                 {isOnlinePaymentsEnabled && (
-                    <div className="glass-card p-5 rounded-2xl border border-purple-500/30 bg-purple-500/5">
-                        <h3 className="text-white font-semibold mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4 text-purple-400" /> Pay Online (Fastest)</h3>
-                        <p className="text-xs text-gray-400 mb-4">Pay instantly via UPI, Cards, or NetBanking. Rent status updates immediately.</p>
-                        <button onClick={handleOnlinePay} className="w-full py-3.5 rounded-xl font-bold text-white bg-white/10 hover:bg-white/20 border border-white/10 transition-all flex items-center justify-center gap-2">
-                           Proceed to Pay <ArrowRight className="w-4 h-4" />
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2 ml-2">
+                            <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.25em]">Recommended</h3>
+                            <div className="h-px flex-1 bg-white/5" />
+                        </div>
+                        <button 
+                            onClick={handleOnlinePay} 
+                            className="group relative w-full p-[1px] rounded-2xl overflow-hidden transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-purple-500/10"
+                        >
+                            <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600" />
+                            <div className="relative py-4 rounded-2xl flex items-center justify-center gap-3 bg-[#0c0c16]/95 backdrop-blur-2xl group-hover:bg-transparent transition-all duration-300">
+                                <div className="p-1.5 bg-white/10 rounded-lg">
+                                    <CreditCard className="w-4 h-4 text-white" />
+                                </div>
+                                <span className="font-bold text-white tracking-wide">Pay Online Instantly</span>
+                                <ArrowRight className="w-4 h-4 text-white group-hover:translate-x-1 transition-transform" />
+                            </div>
                         </button>
                     </div>
                 )}
 
-                {/* Direct Payment Flow */}
-                <div className="glass-card p-5 rounded-2xl border border-white/5 space-y-4">
-                    <div>
-                        <h3 className="text-white font-semibold mb-1 flex items-center gap-2"><QrCode className="w-4 h-4 text-blue-400" /> Direct Transfer</h3>
-                        <p className="text-xs text-gray-400">Transfer directly to your landlord's account.</p>
+                {/* Offline Transfer */}
+                <div className="space-y-3">
+                    <div className="flex items-center gap-2 ml-2">
+                        <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.25em]">Direct Transfer</h3>
+                        <div className="h-px flex-1 bg-white/5" />
                     </div>
-
-                    <div className="bg-[#0A0A10] border border-white/5 p-4 rounded-xl space-y-2">
-                        <div className="flex justify-between text-xs">
-                            <span className="text-gray-500">Bank</span>
-                            <span className="text-white font-medium">HDFC Bank Ltd</span>
-                        </div>
-                        <div className="flex justify-between text-xs">
-                            <span className="text-gray-500">Account</span>
-                            <span className="text-white font-mono">501002394857</span>
-                        </div>
-                        <div className="flex justify-between text-xs">
-                            <span className="text-gray-500">IFSC</span>
-                            <span className="text-white font-mono">HDFC000123</span>
-                        </div>
-                        <div className="pt-2 border-t border-white/5 flex justify-between text-xs">
-                            <span className="text-gray-500">UPI ID</span>
-                            <span className="text-blue-400 font-mono">landlord@paytm</span>
-                        </div>
-                    </div>
-
-                    <form onSubmit={handleDirectSubmit} className="space-y-4 pt-2 border-t border-white/5">
-                        <p className="text-xs text-gray-400 mb-2">After transferring, submit details below:</p>
-                        
-                        <div>
-                            <label className="text-xs font-semibold text-gray-500 mb-1 block">Reference / UTR Number *</label>
-                            <input
-                                type="text"
-                                value={refNumber}
-                                onChange={e => setRefNumber(e.target.value)}
-                                placeholder="E.g., 312345678901"
-                                required
-                                className="w-full px-4 py-2.5 bg-[#0A0A10] border border-white/10 rounded-xl text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 text-sm"
-                            />
+                    <div className="glass-card p-5 rounded-[2rem] border border-white/5 space-y-5 bg-white/[0.01] shadow-2xl overflow-hidden">
+                        <div className="flex items-center justify-between px-1">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 bg-blue-500/10 rounded-xl border border-blue-500/20">
+                                    <QrCode className="w-4 h-4 text-blue-400" />
+                                </div>
+                                <span className="font-bold text-white tracking-tight text-sm">Transfer via Bank/UPI</span>
+                            </div>
+                            {!isOnlinePaymentsEnabled && (
+                                <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest bg-blue-400/10 px-2 py-0.5 rounded-md border border-blue-400/20">Preferred</span>
+                            )}
                         </div>
 
-                        <div>
-                            <label className="text-xs font-semibold text-gray-500 mb-1 block">Payment Screenshot</label>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                ref={fileInputRef}
-                                onChange={(e) => setFileName(e.target.files?.[0]?.name || '')}
-                                className="hidden"
-                            />
-                            <div 
-                                onClick={() => fileInputRef.current?.click()}
-                                className="w-full px-4 py-3 bg-[#0A0A10] border border-white/10 border-dashed rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:border-purple-500/50 transition-colors"
-                            >
-                                <Upload className="w-4 h-4 text-gray-400" />
-                                <span className="text-sm text-gray-400">{fileName || 'Tap to upload screenshot'}</span>
+                        {/* Account Details Box */}
+                        <div className="space-y-px bg-white/10 border border-white/10 rounded-2xl overflow-hidden shadow-inner">
+                            <div className="grid grid-cols-2 gap-px">
+                                <div className="bg-[#050508]/80 p-3.5 space-y-0.5">
+                                    <p className="text-[8px] font-bold text-gray-600 uppercase tracking-widest mb-1">Bank Name</p>
+                                    <p className="text-[13px] text-gray-100 font-semibold">HDFC Bank Ltd</p>
+                                </div>
+                                <div className="bg-[#050508]/80 p-3.5 space-y-0.5 border-l border-white/5">
+                                    <p className="text-[8px] font-bold text-gray-600 uppercase tracking-widest mb-1">IFSC Code</p>
+                                    <p className="text-[13px] text-blue-400 font-mono font-bold tracking-wider">HDFC000123</p>
+                                </div>
+                            </div>
+                            <div className="bg-[#050508]/80 p-4 border-t border-white/5 group/copy relative">
+                                <p className="text-[8px] font-bold text-gray-600 uppercase tracking-widest mb-1">Account Number</p>
+                                <div className="flex items-center justify-between">
+                                    <p className="text-base text-white font-mono font-black tracking-widest">501002394857</p>
+                                    <button onClick={() => { navigator.clipboard.writeText('501002394857'); alert('Account Copied!') }} className="p-2 bg-white/5 hover:bg-white/10 rounded-lg transition-all active:scale-90">
+                                        <Copy className="w-3.5 h-3.5 text-gray-400 group-hover/copy:text-white transition-colors" />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="bg-[#050508]/80 p-4 border-t border-white/5 group/upi relative">
+                                <p className="text-[8px] font-bold text-gray-600 uppercase tracking-widest mb-1">UPI ID</p>
+                                <div className="flex items-center justify-between">
+                                    <p className="text-base text-purple-400 font-mono font-bold">landlord@paytm</p>
+                                    <button onClick={() => { navigator.clipboard.writeText('landlord@paytm'); alert('UPI Copied!') }} className="p-2 bg-purple-500/10 hover:bg-purple-500/20 rounded-lg transition-all active:scale-90">
+                                        <Copy className="w-3.5 h-3.5 text-purple-400" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <button type="submit" className="w-full py-3 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-500 transition-all shadow-[0_0_20px_rgba(37,99,235,0.2)]">
-                            Submit Payment Details
-                        </button>
-                    </form>
+                        {/* Form */}
+                        <form onSubmit={handleDirectSubmit} className="space-y-4 pt-1">
+                            <div>
+                                <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-1.5 block">Payment Reference Number (UTR) *</label>
+                                <input
+                                    type="text"
+                                    value={refNumber}
+                                    onChange={e => setRefNumber(e.target.value)}
+                                    placeholder="Enter reference number"
+                                    required
+                                    className="w-full px-4 py-3.5 bg-[#050508] border border-white/10 rounded-xl text-white placeholder-gray-700 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/50 transition-all text-[13px] font-medium shadow-inner"
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest ml-1 block">Upload Payment Screenshot</label>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    ref={fileInputRef}
+                                    onChange={(e) => setFileName(e.target.files?.[0]?.name || '')}
+                                    className="hidden"
+                                />
+                                <div 
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="w-full py-3.5 bg-[#050508] border border-white/10 border-dashed rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500/30 transition-all hover:bg-blue-500/[0.02] shadow-inner"
+                                >
+                                    <Upload className="w-3.5 h-3.5 text-gray-600" />
+                                    <span className="text-[12px] text-gray-600 font-medium">{fileName || 'Tap to select files'}</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" className="w-full py-4 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 active:scale-[0.98] mt-2">
+                                Confirm Payment
+                            </button>
+                        </form>
+                    </div>
                 </div>
 
                 {isOnlinePaymentsEnabled && !tenant.autoPay && (
-                    <div className="text-center pt-4 border-t border-white/5">
-                        <p className="text-xs text-gray-500 mb-3">Sick of remembering due dates?</p>
-                        <button onClick={() => setStep('autopay_mandate')} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-purple-400 bg-purple-500/10 border border-purple-500/20 hover:bg-purple-500/20 transition-all">
-                            <Zap className="w-3.5 h-3.5" /> Setup Monthly AutoPay
+                    <div className="text-center pt-2 pb-6">
+                        <button onClick={() => setStep('autopay_mandate')} className="inline-flex items-center gap-2 group p-2 rounded-xl transition-all active:scale-95">
+                            <div className="p-1.5 bg-purple-500/10 rounded-lg group-hover:bg-purple-500/20 transition-colors">
+                                <Zap className="w-3.5 h-3.5 text-purple-400" />
+                            </div>
+                            <span className="text-[11px] font-bold text-purple-400 uppercase tracking-widest group-hover:text-purple-300 transition-colors">Enable Monthly AutoPay</span>
                         </button>
                     </div>
                 )}
             </div>
         </div>
+    );
+}
+
+// Minimal Copy icon for the UPI field
+function Copy({ className }: { className?: string }) {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+        </svg>
     );
 }
 

@@ -12,30 +12,37 @@ interface StatsCardProps {
 
 export function StatsCard({ title, value, icon, trend, description, color = "purple" }: StatsCardProps) {
     const colorMap: Record<string, string> = {
-        purple: "bg-purple-500/10 border-purple-500/20 text-purple-400 group-hover:glow-icon group-hover:border-purple-500/40",
-        blue: "bg-blue-500/10 border-blue-500/20 text-blue-400 group-hover:glow-icon group-hover:border-blue-500/40",
-        green: "bg-green-500/10 border-green-500/20 text-green-400 group-hover:glow-icon group-hover:border-green-500/40",
-        orange: "bg-orange-500/10 border-orange-500/20 text-orange-400 group-hover:glow-icon group-hover:border-orange-500/40",
+        purple: "from-[#A855F7] via-[#8B5CF6] to-[#6366F1] text-white border-white/10 shadow-purple-500/20",
+        blue: "from-[#3B82F6] via-[#2DD4BF] to-[#22D3EE] text-white border-white/10 shadow-blue-500/20",
+        green: "from-[#10B981] via-[#059669] to-[#047857] text-white border-white/10 shadow-green-500/20",
+        orange: "from-[#F59E0B] via-[#D97706] to-[#B45309] text-white border-white/10 shadow-orange-500/20",
     };
 
     return (
-        <div className="glass-card rounded-2xl p-6 group transition-all duration-300">
-            <div className="flex items-start justify-between relative z-10">
-                <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-400 mb-2 uppercase tracking-wide">{title}</p>
-                    <h3 className="text-3xl font-bold text-white tracking-tight">{value}</h3>
-                    {trend ? (
-                        <div className="flex items-center gap-2 mt-3">
-                            <span className={`text-xs font-bold px-2 py-1 rounded-md ${trend.isPositive ? 'bg-green-500/20 text-green-400 border border-green-500/30 shadow-[0_0_10px_rgba(34,197,94,0.1)]' : 'bg-red-500/20 text-red-400 border border-red-500/30 shadow-[0_0_10px_rgba(239,68,68,0.1)]'}`}>
-                                {trend.isPositive ? '↑' : '↓'} {trend.value}
-                            </span>
-                            <span className="text-xs text-gray-500 font-medium">this month</span>
-                        </div>
-                    ) : null}
-                    {description && <p className="text-sm text-gray-500 mt-2">{description}</p>}
+        <div className="relative group overflow-hidden rounded-[24px] p-6 bg-white/[0.03] border border-white/5 backdrop-blur-2xl transition-all duration-500 hover:bg-white/[0.05] hover:border-white/10 hover:-translate-y-1">
+            {/* Background Glow */}
+            <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${colorMap[color].split(' ').slice(0, 2).join(' ')} blur-[40px] opacity-20 group-hover:opacity-40 transition-opacity`} />
+            
+            <div className="relative z-10">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className={`p-2.5 rounded-xl border backdrop-blur-md bg-gradient-to-br transition-all duration-300 ${colorMap[color]}`}>
+                        {icon}
+                    </div>
+                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-[0.1em]">{title}</span>
                 </div>
-                <div className={`p-4 rounded-xl transition-all duration-300 border backdrop-blur-sm ${colorMap[color]}`}>
-                    {icon}
+
+                <div className="flex items-end justify-between">
+                    <div>
+                        <h3 className="text-2xl font-bold text-white tracking-tight">{value}</h3>
+                        {trend ? (
+                            <div className="flex items-center gap-1.5 mt-2">
+                                <span className={`text-[10px] font-bold ${trend.isPositive ? 'text-green-400' : 'text-red-400'}`}>
+                                    {trend.isPositive ? '+' : '-'}{trend.value}
+                                </span>
+                                <span className="text-[9px] text-gray-600 font-medium">this month</span>
+                            </div>
+                        ) : null}
+                    </div>
                 </div>
             </div>
         </div>

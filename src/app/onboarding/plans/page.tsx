@@ -1,74 +1,108 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import { Button } from "@/components/ui/Button";
-import { CheckCircle2, Building2, Users, ArrowLeft, CreditCard } from "lucide-react";
+import { CheckCircle2, ArrowLeft, CreditCard, AlertCircle } from "lucide-react";
 import { useMock } from "@/lib/MockContext";
+import { useAuth } from "@/lib/AuthContext";
+import { supabase } from "@/lib/supabase";
+import { PLANS } from "@/lib/constants";
+import type { PlanId, Plan } from "@/lib/constants";
 import { useState } from "react";
+
+const billingPeriods = [
+    { id: 1,  months: 1,  label: "1 Month",   discount: 0,    tag: "" },
+    { id: 3,  months: 3,  label: "3 Months",  discount: 0.02, tag: "Save 2%" },
+    { id: 6,  months: 6,  label: "6 Months",  discount: 0.05, tag: "Save 5%" },
+    { id: 12, months: 12, label: "Annually",  discount: 0.10, tag: "Save 10%" },
+];
 
 export default function PlansOnboardingPage() {
     const router = useRouter();
     const { upgradePlan } = useMock();
+    const { user } = useAuth();
     const [isLoading, setIsLoading] = useState(false);
-    
-    const billingPeriods = [
-        { id: 1, months: 1, label: "1 Month", discount: 0, tag: "" },
-        { id: 3, months: 3, label: "3 Months", discount: 0.02, tag: "Save 2%" },
-        { id: 6, months: 6, label: "6 Months", discount: 0.05, tag: "Save 5%" },
-        { id: 12, months: 12, label: "Annually", discount: 0.10, tag: "Save 10%" },
-    ];
     const [billingPeriod, setBillingPeriod] = useState(billingPeriods[0]);
+    const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
+    const [paymentStatus, setPaymentStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
+    const [errorMessage, setErrorMessage] = useState("");
 
-    const [checkoutPlan, setCheckoutPlan] = useState<any>(null);
-    const [paymentStatus, setPaymentStatus] = useState<"idle" | "processing" | "success">("idle");
-
-    const plans = [
-        {
-            name: "Free", price: 0, badge: null,
-            features: ["2 Properties", "10 Tenants", "Basic Rent Tracking"],
-            platformFee: "Optional Online Payments: Standard fees",
-            buttonText: "Start Free",
-            planId: "Free" as const
-        },
-        {
-            name: "Pro", price: 99, badge: "Popular",
-            features: ["10 Properties", "50 Tenants", "WhatsApp Reminders", "1 Admin account"],
-            platformFee: "Optional Online Payments: Standard fees",
-            buttonText: "Select Pro",
-            planId: "Pro" as const
-        },
-        {
-            name: "Premium", price: 199, badge: "Exclusive",
-            features: ["Unlimited Properties", "Unlimited Tenants", "Automations", "Manager Accounts"],
-            platformFee: "Optional Online Payments: Zero extra fees",
-            buttonText: "Select Premium",
-            planId: "Premium" as const
-        },
-    ];
-
-    const handleSelectPlan = (plan: typeof plans[0]) => {
+    const handleSelectPlan = (plan: Plan) => {
         if (plan.planId === "Free") {
             setIsLoading(true);
-            upgradePlan("Free");
-            setTimeout(() => {
-                router.push('/dashboard');
-            }, 1000);
+            upgradePlan("Free").then(() => {
+                setTimeout(() => router.push('/dashboard'), 800);
+            });
         } else {
             setCheckoutPlan(plan);
+            setPaymentStatus("idle");
         }
     };
 
-    const processMockPayment = () => {
+    const handleRazorpayPayment = async () => {
+        if (!checkoutPlan || !user) return;
         setPaymentStatus("processing");
-        setTimeout(() => {
-            setPaymentStatus("success");
-            upgradePlan(checkoutPlan.planId);
-            setTimeout(() => {
-                window.location.href = '/dashboard';
-            }, 1500);
-        }, 2000);
+        setErrorMessage("");
+
+        const subtotal = checkoutPlan.price * billingPeriod.months;
+        const total = Math.round(subtotal * (1 - billingPeriod.discount));
+
+        try {
+            // 1. Create order on server
+            const res = await fetch("/api/razorpay/create-order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ amount: total, planName: checkoutPlan.name }),
+            });
+            const orderData = await res.json();
+            if (!res.ok || !orderData.orderId) throw new Error(orderData.error || "Failed to create order");
+
+            // 2. Open Razorpay Checkout
+            const rzpKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+            const options = {
+                key: rzpKeyId,
+                amount: orderData.amount,
+                currency: orderData.currency,
+                name: "RentFlow",
+                description: `${checkoutPlan.name} Plan - ${billingPeriod.label}`,
+                order_id: orderData.orderId,
+                prefill: { email: user.email },
+                theme: { color: "#7c3aed" },
+                handler: async (response: any) => {
+                    // 3. On success: update plan in Supabase + context
+                    try {
+                        await upgradePlan(checkoutPlan.planId);
+                        setPaymentStatus("success");
+                        setTimeout(() => router.push('/dashboard'), 1800);
+                    } catch (err) {
+                        console.error("Plan upgrade error:", err);
+                        setPaymentStatus("error");
+                        setErrorMessage("Payment succeeded but plan upgrade failed. Please contact support.");
+                    }
+                },
+                modal: {
+                    ondismiss: () => {
+                        setPaymentStatus("idle");
+                    },
+                },
+            };
+
+            // @ts-ignore — Razorpay loaded via Script tag
+            const rzp = new window.Razorpay(options);
+            rzp.on("payment.failed", (response: any) => {
+                setPaymentStatus("error");
+                setErrorMessage(response.error?.description || "Payment failed. Please try again.");
+            });
+            rzp.open();
+        } catch (err: any) {
+            console.error("Razorpay error:", err);
+            setPaymentStatus("error");
+            setErrorMessage(err.message || "Something went wrong. Please try again.");
+        }
     };
 
+    // ── Checkout View ────────────────────────────────────────────
     if (checkoutPlan) {
         const subtotal = checkoutPlan.price * billingPeriod.months;
         const discountAmount = subtotal * billingPeriod.discount;
@@ -76,8 +110,9 @@ export default function PlansOnboardingPage() {
 
         return (
             <div className="min-h-screen bg-[#0a0a10] text-gray-200 overflow-hidden relative pb-20 pt-16 flex items-center justify-center">
+                <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="beforeInteractive" />
                 <div className="bg-blob blob-purple w-[600px] h-[600px] absolute top-[-20%] left-1/2 -translate-x-1/2 opacity-30 pointer-events-none" />
-                
+
                 <div className="w-full max-w-md relative z-10 mx-auto px-4">
                     <button onClick={() => setCheckoutPlan(null)} className="flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-6 transition-colors group">
                         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
@@ -90,13 +125,35 @@ export default function PlansOnboardingPage() {
                             <h2 className="text-2xl font-bold text-white mb-2">Checkout Subscription</h2>
                             <p className="text-gray-400 text-sm mb-8">Upgrading to RentFlow {checkoutPlan.name}</p>
 
-                            <div className="space-y-4 mb-8">
+                            {/* Billing Period */}
+                            <div className="mb-6">
+                                <label className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 block">Billing Period</label>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {billingPeriods.map(period => (
+                                        <button
+                                            key={period.id}
+                                            onClick={() => setBillingPeriod(period)}
+                                            className={`relative py-2 rounded-xl text-xs font-semibold transition-all border ${billingPeriod.id === period.id ? 'border-purple-500 bg-purple-500/10 text-white' : 'border-white/10 text-gray-400 hover:border-white/20 hover:text-white'}`}
+                                        >
+                                            {period.label}
+                                            {period.tag && (
+                                                <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-red-500 text-[8px] text-white px-1.5 py-0.5 rounded-full font-bold whitespace-nowrap">
+                                                    {period.tag}
+                                                </span>
+                                            )}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Order Summary */}
+                            <div className="space-y-4 mb-8 bg-white/[0.02] rounded-xl p-5 border border-white/5">
                                 <div className="flex justify-between items-center text-sm">
                                     <span className="text-gray-400">Selected Plan</span>
                                     <span className="font-semibold text-white">{checkoutPlan.name} Plan</span>
                                 </div>
                                 <div className="flex justify-between items-center text-sm">
-                                    <span className="text-gray-400">Billing Period</span>
+                                    <span className="text-gray-400">Period</span>
                                     <span className="font-semibold text-white">{billingPeriod.label}</span>
                                 </div>
                                 <div className="flex justify-between items-center text-sm">
@@ -115,24 +172,29 @@ export default function PlansOnboardingPage() {
                                 </div>
                             </div>
 
-                            {paymentStatus === "idle" && (
-                                <Button
-                                    onClick={processMockPayment}
-                                    className="w-full font-bold bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] py-6 text-lg"
-                                >
-                                    Confirm & Pay ₹{total.toLocaleString()}
-                                </Button>
-                            )}
-
-                            {paymentStatus === "processing" && (
-                                <div className="flex flex-col items-center justify-center py-6">
-                                    <div className="w-8 h-8 border-2 border-purple-500/30 border-t-purple-500 rounded-full animate-spin mb-4" />
-                                    <p className="text-sm font-medium text-white text-center">Processing Payment...</p>
-                                    <p className="text-xs text-gray-500 mt-1">Please do not refresh</p>
+                            {/* Error */}
+                            {paymentStatus === "error" && (
+                                <div className="mb-5 p-4 rounded-xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
+                                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                                    <p className="text-sm text-red-400">{errorMessage}</p>
                                 </div>
                             )}
 
-                            {paymentStatus === "success" && (
+                            {/* CTA */}
+                            {paymentStatus === "idle" || paymentStatus === "error" ? (
+                                <Button
+                                    onClick={handleRazorpayPayment}
+                                    className="w-full font-bold bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] py-6 text-lg"
+                                >
+                                    {paymentStatus === "error" ? "Retry Payment" : `Confirm & Pay ₹${total.toLocaleString()}`}
+                                </Button>
+                            ) : paymentStatus === "processing" ? (
+                                <div className="flex flex-col items-center justify-center py-6">
+                                    <div className="w-8 h-8 border-2 border-purple-500/30 border-t-purple-500 rounded-full animate-spin mb-4" />
+                                    <p className="text-sm font-medium text-white text-center">Opening Payment Gateway...</p>
+                                    <p className="text-xs text-gray-500 mt-1">Do not refresh</p>
+                                </div>
+                            ) : (
                                 <div className="flex flex-col items-center justify-center py-6 animate-in zoom-in duration-300">
                                     <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center mb-3">
                                         <CheckCircle2 className="w-6 h-6 text-green-500" />
@@ -143,10 +205,10 @@ export default function PlansOnboardingPage() {
                             )}
                         </div>
 
-                        {paymentStatus === "idle" && (
+                        {(paymentStatus === "idle" || paymentStatus === "error") && (
                             <div className="bg-white/[0.02] p-4 text-center border-t border-white/5 flex items-center justify-center gap-2 text-xs text-gray-500">
                                 <CreditCard className="w-4 h-4" />
-                                Secured by MockPay Gateway
+                                Secured by Razorpay
                             </div>
                         )}
                     </div>
@@ -155,15 +217,17 @@ export default function PlansOnboardingPage() {
         );
     }
 
+    // ── Plans List View ──────────────────────────────────────────
     return (
         <div className="min-h-screen bg-[#0a0a10] text-gray-200 overflow-hidden relative pb-20 pt-16">
+            <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="beforeInteractive" />
             <div className="bg-blob blob-purple w-[600px] h-[600px] absolute top-[-20%] left-1/2 -translate-x-1/2 opacity-30 pointer-events-none" />
 
             <div className="max-w-6xl mx-auto px-4 relative z-10 animate-in fade-in slide-in-from-bottom-8 duration-700">
                 <div className="text-center mb-16">
                     <h1 className="text-4xl font-bold mb-4 text-white">Choose Your Plan</h1>
                     <p className="text-gray-400 text-lg mb-8">Select a plan to complete your RentFlow account setup.</p>
-                    
+
                     {/* Billing Period Selector */}
                     <div className="inline-flex bg-white/5 p-1.5 rounded-2xl border border-white/10 relative">
                         {billingPeriods.map((period) => (
@@ -184,14 +248,18 @@ export default function PlansOnboardingPage() {
                 </div>
 
                 <div className="grid md:grid-cols-3 gap-8 mt-6">
-                    {plans.map((plan, i) => {
+                    {PLANS.map((plan, i) => {
                         const subtotal = plan.price * billingPeriod.months;
                         const finalPrice = Math.round(subtotal * (1 - billingPeriod.discount));
 
                         return (
-                            <div key={i} className={`glass-card rounded-2xl p-8 flex flex-col relative transition-all duration-300 ${i === 1 ? 'glow-border scale-105 border-purple-500/50 shadow-[0_0_40px_rgba(168,85,247,0.2)]' : i === 2 ? 'border-fuchsia-500/30 bg-[#120a1f]/80' : 'hover:border-white/20 mt-0 lg:mt-4 bg-[#0d0d14]/80'}`}>
-                                {plan.badge && <span className={`absolute -top-4 left-1/2 -translate-x-1/2 min-w-max text-[11px] uppercase tracking-widest text-white px-4 py-1.5 rounded-full font-bold z-20 flex items-center justify-center leading-none ${i === 2 ? 'bg-gradient-to-r from-yellow-600 to-orange-600 shadow-[0_0_15px_rgba(234,179,8,0.5)]' : 'bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_10px_rgba(217,70,239,0.5)]'}`}>{plan.badge}</span>}
-                                
+                            <div key={plan.planId} className={`glass-card rounded-2xl p-8 flex flex-col relative transition-all duration-300 ${i === 1 ? 'glow-border scale-105 border-purple-500/50 shadow-[0_0_40px_rgba(168,85,247,0.2)]' : i === 2 ? 'border-fuchsia-500/30 bg-[#120a1f]/80' : 'hover:border-white/20 mt-0 lg:mt-4 bg-[#0d0d14]/80'}`}>
+                                {plan.badge && (
+                                    <span className={`absolute -top-4 left-1/2 -translate-x-1/2 min-w-max text-[11px] uppercase tracking-widest text-white px-4 py-1.5 rounded-full font-bold z-20 flex items-center justify-center leading-none ${i === 2 ? 'bg-gradient-to-r from-yellow-600 to-orange-600 shadow-[0_0_15px_rgba(234,179,8,0.5)]' : 'bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_10px_rgba(217,70,239,0.5)]'}`}>
+                                        {plan.badge}
+                                    </span>
+                                )}
+
                                 <div className="mb-6">
                                     <h3 className="text-2xl font-bold text-white mb-2">{plan.name}</h3>
                                     <div className="flex items-baseline gap-2">
@@ -213,9 +281,7 @@ export default function PlansOnboardingPage() {
                                 </div>
 
                                 <div className="mb-6 p-3 rounded-lg bg-white/5 border border-white/5">
-                                    <p className="text-xs text-purple-300 font-medium tracking-wide">
-                                        {plan.platformFee}
-                                    </p>
+                                    <p className="text-xs text-purple-300 font-medium tracking-wide">{plan.feeLabel}</p>
                                 </div>
 
                                 <ul className="space-y-4 mb-8 flex-1">
@@ -234,17 +300,18 @@ export default function PlansOnboardingPage() {
                                 >
                                     {isLoading && plan.planId === "Free" ? (
                                         <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mx-auto" />
-                                    ) : (
-                                        plan.buttonText
-                                    )}
+                                    ) : plan.buttonText}
                                 </Button>
                             </div>
                         );
                     })}
                 </div>
-                
+
                 <div className="mt-16 text-center">
-                    <button onClick={() => handleSelectPlan(plans[0])} className="text-sm text-gray-500 hover:text-white transition-colors underline-offset-4 hover:underline">
+                    <button
+                        onClick={() => handleSelectPlan(PLANS[0])}
+                        className="text-sm text-gray-500 hover:text-white transition-colors underline-offset-4 hover:underline"
+                    >
                         Skip for now, I'll use the Free plan
                     </button>
                 </div>

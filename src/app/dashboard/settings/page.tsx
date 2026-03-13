@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/lib/AuthContext';
 import { useMock } from '@/lib/MockContext';
 import { supabase } from '@/lib/supabase';
-import { User, Mail, Phone, Shield, Bell as BellIcon, CreditCard, Banknote, Zap } from 'lucide-react';
+import { User, Mail, Phone, Shield, Bell as BellIcon, CreditCard, Banknote, Zap, ArrowRight, CheckCircle2, X } from 'lucide-react';
 
 export default function SettingsPage() {
     const { user } = useAuth();
@@ -16,6 +16,7 @@ export default function SettingsPage() {
     const [security, setSecurity] = useState({ current: '', new: '', confirm: '' });
     const [payout, setPayout] = useState({ holderName: '', accountNo: '', confirmAccountNo: '', ifsc: '', phone: '', upiStr: '' });
     const [payoutStatus, setPayoutStatus] = useState({ isLinked: false, error: '', successMessage: '' });
+    const [payoutStep, setPayoutStep] = useState(1);
     const [passwordResetStatus, setPasswordResetStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
     const handleSavePayout = () => {
@@ -170,61 +171,183 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
-                {/* Payout Settings */}
-                <div className="glass-card border-white/5 rounded-xl p-6 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-[50px] pointer-events-none" />
-
-                    <div className="flex items-start justify-between mb-2">
-                        <h2 className="text-lg font-semibold text-white flex items-center gap-2"><Banknote className="w-5 h-5 text-green-400" /> Payout / Bank Details</h2>
+                {/* Payout Settings (Multi-steb Flow) */}
+                <div className="glass-card border-white/5 rounded-2xl p-6 relative overflow-hidden shadow-2xl">
+                    <div className="absolute top-0 right-0 w-40 h-40 bg-green-500/10 rounded-full blur-[60px] pointer-events-none" />
+                    
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 relative z-10">
+                        <div>
+                            <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+                                <Banknote className="w-5 h-5 text-green-400" />
+                                {isPayoutLinked ? 'Bank Account Connected' : 'Connect Bank Account'}
+                            </h2>
+                            <p className="text-xs text-gray-500 mt-1">Required to enable automated rent collection & online payments.</p>
+                        </div>
                         {isPayoutLinked && (
-                            <span className="bg-green-500/10 text-green-400 border border-green-500/20 px-3 py-1 rounded-full text-xs font-bold tracking-wide flex items-center gap-1.5 shadow-[0_0_10px_rgba(34,197,94,0.2)]">
-                                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Payout Status: Active
-                            </span>
+                            <div className="bg-green-500/10 text-green-400 border border-green-500/30 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-2 shadow-[0_0_15px_rgba(34,197,94,0.15)] bg-white/5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Active
+                            </div>
                         )}
                     </div>
 
-                    <p className="text-xs text-gray-400 mb-6">Add your bank account details here. Rent payments from your tenants will be automatically routed to this account.</p>
+                    {!isPayoutLinked ? (
+                        <div className="space-y-6 relative z-10">
+                            {/* Steps Indicator */}
+                            <div className="flex items-center gap-2 mb-8">
+                                {[1, 2, 3].map((stepNum) => (
+                                    <div key={stepNum} className="flex items-center gap-2">
+                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition-all duration-500 ${payoutStep >= stepNum ? 'bg-green-600 text-white shadow-[0_0_15px_rgba(34,197,94,0.4)]' : 'bg-white/5 text-gray-600 border border-white/5'}`}>
+                                            {stepNum}
+                                        </div>
+                                        {stepNum < 3 && <div className={`w-8 h-[2px] rounded-full transition-all duration-700 ${payoutStep > stepNum ? 'bg-green-600' : 'bg-white/10'}`} />}
+                                    </div>
+                                ))}
+                            </div>
 
-                    <div className="space-y-4 relative z-10">
-                        {payoutStatus.error && (
-                            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{payoutStatus.error}</div>
-                        )}
-                        {payoutStatus.successMessage && (
-                            <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/20 text-green-400 text-sm">{payoutStatus.successMessage}</div>
-                        )}
+                            {/* Step Content */}
+                            <div className="min-h-[220px] animate-in slide-in-from-right-4 fade-in duration-500">
+                                {payoutStep === 1 && (
+                                    <div className="space-y-4">
+                                        <div className="bg-white/[0.03] border border-white/5 rounded-2xl p-5 space-y-4">
+                                            <div className="flex items-start gap-3">
+                                                <div className="p-2 bg-blue-500/10 rounded-lg"><Zap className="w-4 h-4 text-blue-400" /></div>
+                                                <div>
+                                                    <p className="text-sm font-bold text-white mb-1">Direct Settlement</p>
+                                                    <p className="text-xs text-gray-500 leading-relaxed">Rent paid by tenants goes directly to your bank account via Razorpay Smart Collect.</p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-start gap-3">
+                                                <div className="p-2 bg-purple-500/10 rounded-lg"><Shield className="w-4 h-4 text-purple-400" /></div>
+                                                <div>
+                                                    <p className="text-sm font-bold text-white mb-1">Encrypted & Secure</p>
+                                                    <p className="text-xs text-gray-500 leading-relaxed">Your data is never shared with tenants and is handled securely using banking standards.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
 
-                        <div>
-                            <label className="text-sm text-gray-400 mb-1.5 block">Account Holder Name *</label>
-                            <input type="text" value={payout.holderName} onChange={e => setPayout({ ...payout, holderName: e.target.value })} placeholder="Name exactly as on bank account" className={inputClass} />
-                        </div>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                            <div>
-                                <label className="text-sm text-gray-400 mb-1.5 block">Bank Account Number *</label>
-                                <input type="password" value={payout.accountNo} onChange={e => setPayout({ ...payout, accountNo: e.target.value })} placeholder="Account Number" className={inputClass} />
+                                {payoutStep === 2 && (
+                                    <div className="space-y-4">
+                                        <div className="space-y-4">
+                                            <div>
+                                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">Account Holder Name *</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={payout.holderName} 
+                                                    onChange={e => setPayout({ ...payout, holderName: e.target.value })} 
+                                                    placeholder="Exactly as per Bank Records" 
+                                                    className={inputClass} 
+                                                />
+                                            </div>
+                                            <div className="grid sm:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">Account Number *</label>
+                                                    <input 
+                                                        type="password" 
+                                                        value={payout.accountNo} 
+                                                        onChange={e => setPayout({ ...payout, accountNo: e.target.value })} 
+                                                        placeholder="Account Number" 
+                                                        className={inputClass} 
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">Confirm Account Number *</label>
+                                                    <input 
+                                                        type="password" 
+                                                        value={payout.confirmAccountNo} 
+                                                        onChange={e => setPayout({ ...payout, confirmAccountNo: e.target.value })} 
+                                                        placeholder="Repeat Account Number" 
+                                                        className={inputClass} 
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {payoutStep === 3 && (
+                                    <div className="space-y-4">
+                                        {payoutStatus.error && (
+                                            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-2">
+                                                <X className="w-4 h-4" /> {payoutStatus.error}
+                                            </div>
+                                        )}
+                                        <div className="grid sm:grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">Bank IFSC Code *</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={payout.ifsc} 
+                                                    onChange={e => setPayout({ ...payout, ifsc: e.target.value.toUpperCase() })} 
+                                                    placeholder="HDFC0001234" 
+                                                    className={inputClass + " font-mono tracking-widest"} 
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">Verification Phone *</label>
+                                                <input 
+                                                    type="tel" 
+                                                    value={payout.phone} 
+                                                    onChange={e => setPayout({ ...payout, phone: e.target.value })} 
+                                                    placeholder="+91" 
+                                                    className={inputClass} 
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">UPI ID (Highly Recommended)</label>
+                                            <input 
+                                                type="text" 
+                                                value={payout.upiStr} 
+                                                onChange={e => setPayout({ ...payout, upiStr: e.target.value })} 
+                                                placeholder="yourname@bank" 
+                                                className={inputClass} 
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                            <div>
-                                <label className="text-sm text-gray-400 mb-1.5 block">Confirm Bank Account Number *</label>
-                                <input type="password" value={payout.confirmAccountNo} onChange={e => setPayout({ ...payout, confirmAccountNo: e.target.value })} placeholder="Confirm Account Number" className={inputClass} />
+
+                            {/* Actions */}
+                            <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                                {payoutStep > 1 ? (
+                                    <button onClick={() => setPayoutStep(payoutStep - 1)} className="text-sm font-bold text-gray-500 hover:text-white transition-colors">Previous</button>
+                                ) : <div />}
+                                
+                                {payoutStep < 3 ? (
+                                    <Button size="lg" onClick={() => {
+                                        if (payoutStep === 2 && (!payout.holderName || !payout.accountNo)) {
+                                            alert("Please fill required fields.");
+                                            return;
+                                        }
+                                        setPayoutStep(payoutStep + 1);
+                                    }}>
+                                        Continue <ArrowRight className="w-4 h-4 ml-2" />
+                                    </Button>
+                                ) : (
+                                    <Button size="lg" className="bg-green-600 hover:bg-green-500 shadow-[0_0_20px_rgba(34,197,94,0.3)]" onClick={handleSavePayout}>
+                                        Verify & Save Details
+                                    </Button>
+                                )}
                             </div>
                         </div>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                            <div>
-                                <label className="text-sm text-gray-400 mb-1.5 block">IFSC Code *</label>
-                                <input type="text" value={payout.ifsc} onChange={e => setPayout({ ...payout, ifsc: e.target.value.toUpperCase() })} placeholder="e.g. HDFC0001234" className={inputClass} />
+                    ) : (
+                        <div className="relative z-10 animate-in zoom-in-95 duration-500">
+                             <div className="bg-green-500/5 border border-green-500/20 rounded-2xl p-6 text-center space-y-4">
+                                <div className="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center mx-auto border-2 border-green-500/20">
+                                    <CheckCircle2 className="w-8 h-8 text-green-400" />
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-bold text-white">Bank Account Verified</h3>
+                                    <p className="text-xs text-gray-500 mt-1 max-w-xs mx-auto">Your account ending in **{payout.accountNo.slice(-4)} is now ready for rent settlements.</p>
+                                </div>
+                                <div className="pt-2 flex justify-center">
+                                    <button onClick={() => { setIsPayoutLinked(false); setPayoutStep(1); }} className="text-[10px] font-bold text-gray-600 uppercase tracking-[0.2em] hover:text-red-400 transition-colors">Modify Account Details</button>
+                                </div>
                             </div>
-                            <div>
-                                <label className="text-sm text-gray-400 mb-1.5 block">Phone Number *</label>
-                                <input type="tel" value={payout.phone} onChange={e => setPayout({ ...payout, phone: e.target.value })} placeholder="+91" className={inputClass} />
-                            </div>
                         </div>
-                        <div>
-                            <label className="text-sm text-gray-400 mb-1.5 block">UPI ID (Optional)</label>
-                            <input type="text" value={payout.upiStr} onChange={e => setPayout({ ...payout, upiStr: e.target.value })} placeholder="yourname@bank" className={inputClass} />
-                        </div>
-                        <div className="pt-2">
-                            <Button size="md" onClick={handleSavePayout}>Save Payout Details</Button>
-                        </div>
-                    </div>
+                    )}
                 </div>
             </div>
         </div>

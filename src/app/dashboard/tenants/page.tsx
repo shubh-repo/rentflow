@@ -152,65 +152,83 @@ export default function TenantsPage() {
 
             {/* ============ PAYMENT LINK MODAL ============ */}
             {paymentLinkModal.isOpen && paymentLinkModal.tenant && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-                    <div className="glass-card bg-[#0a0a12]/95 border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl relative">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-300">
+                    <div className="glass-card bg-[#0a0a14]/90 border border-white/10 rounded-[2.5rem] w-full max-w-lg overflow-hidden shadow-2xl relative animate-in zoom-in-95 duration-300">
+                        {/* Interactive BG Glow */}
+                        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-500/10 rounded-full blur-[80px] pointer-events-none" />
+                        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/10 rounded-full blur-[80px] pointer-events-none" />
+
                         {/* Top Gradient Bar */}
-                        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-t-2xl" />
+                        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
 
                         {/* Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-white/5">
+                        <div className="flex items-center justify-between p-8 border-b border-white/5 relative z-10">
                             <div>
-                                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                                <h2 className="text-xl font-bold text-white flex items-center gap-2">
                                     <LinkIcon className="w-5 h-5 text-blue-400" />
-                                    Tenant Payment Link
+                                    Share Payment Link
                                 </h2>
-                                <p className="text-xs text-gray-500 mt-0.5">For: <span className="text-gray-300">{paymentLinkModal.tenant.name}</span> • {paymentLinkModal.tenant.property}</p>
+                                <p className="text-sm text-gray-500 mt-1">Tenant: <span className="text-gray-300 font-medium">{paymentLinkModal.tenant.name}</span></p>
                             </div>
-                            <button onClick={closePaymentLinkModal} className="text-gray-500 hover:text-white transition-colors"><X className="w-5 h-5" /></button>
+                            <button onClick={closePaymentLinkModal} className="p-2 hover:bg-white/5 rounded-full text-gray-400 hover:text-white transition-all"><X className="w-6 h-6" /></button>
                         </div>
 
                         {/* QR + Link Content */}
-                        <div className="p-6 space-y-6">
-                            {/* QR Code */}
-                            <div className="flex flex-col items-center justify-center">
-                                <div className="p-4 bg-white rounded-2xl shadow-lg shadow-blue-500/10 mb-4 inline-block">
-                                    <img src={qrUrl} alt="Payment QR Code" className="w-48 h-48" />
+                        <div className="p-8 space-y-8 relative z-10">
+                            {/* Premium QR Presentation */}
+                            <div className="flex flex-col items-center justify-center py-4">
+                                <div className="relative group">
+                                    {/* Rotating border effect */}
+                                    <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-purple-600 rounded-[2rem] blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+                                    
+                                    <div className="relative p-6 bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-[2rem] shadow-2xl flex items-center justify-center">
+                                        <div className="p-4 bg-white rounded-2xl">
+                                            <img src={qrUrl} alt="Payment QR Code" className="w-44 h-44" />
+                                        </div>
+                                        {/* Optional Logo Overlay Simulation */}
+                                        <div className="absolute w-10 h-10 bg-[#0a0a14] rounded-xl border border-white/10 flex items-center justify-center shadow-xl">
+                                            <img src="/logo.png" alt="RF" className="w-6 h-6" />
+                                        </div>
+                                    </div>
                                 </div>
-                                <p className="text-xs text-gray-500 text-center">Tenant can scan this QR to pay rent directly or via Razorpay</p>
+                                <div className="mt-6 text-center">
+                                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.2em]">Scan to Pay Rent</p>
+                                    <p className="text-[10px] text-gray-600 mt-2 italic px-8">Tenant can scan via PhonePe, Google Pay, or any browser</p>
+                                </div>
                             </div>
 
-                            {/* Divider */}
-                            <div className="flex items-center gap-3">
-                                <div className="flex-1 h-px bg-white/5" />
-                                <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider">or share link</span>
-                                <div className="flex-1 h-px bg-white/5" />
+                            {/* Divider with Text */}
+                            <div className="relative">
+                                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/5"></div></div>
+                                <div className="relative flex justify-center text-xs uppercase"><span className="bg-[#0c0c16] px-4 text-gray-500 font-bold tracking-widest">or link</span></div>
                             </div>
 
-                            {/* Copy Link */}
-                            <div className="flex items-center gap-2">
-                                <div className="flex-1 px-4 py-3 bg-[#0A0A10] border border-white/10 rounded-xl text-xs text-gray-400 font-mono truncate">
-                                    {generatedLink}
+                            {/* Copy Link Field */}
+                            <div className="space-y-3">
+                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Payment URL</label>
+                                <div className="flex items-center gap-2 p-1 bg-[#050508] border border-white/5 rounded-2xl">
+                                    <div className="flex-1 px-4 py-3 text-xs text-gray-400 font-mono truncate">
+                                        {generatedLink}
+                                    </div>
+                                    <button
+                                        onClick={handleCopyLink}
+                                        className={`px-6 py-3 rounded-xl font-bold text-xs transition-all flex items-center gap-2 ${copied ? 'bg-green-500/20 text-green-400' : 'bg-blue-600 text-white hover:bg-blue-500 shadow-lg shadow-blue-500/20'}`}
+                                    >
+                                        {copied ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                                        {copied ? 'Copied' : 'Copy'}
+                                    </button>
                                 </div>
-                                <button
-                                    onClick={handleCopyLink}
-                                    className={`flex-shrink-0 px-4 py-3 rounded-xl font-semibold text-sm flex items-center gap-2 transition-all ${copied ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-white/10 text-white border border-white/10 hover:bg-white/20'}`}
-                                >
-                                    {copied ? <><CheckCircle2 className="w-4 h-4" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy</>}
+                            </div>
+
+                            {/* Share Actions Simulation */}
+                            <div className="grid grid-cols-2 gap-3 pt-2">
+                                <button onClick={handleCopyLink} className="flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 text-sm font-medium text-gray-300 transition-all">
+                                    <Copy className="w-4 h-4" /> Copy Link
+                                </button>
+                                <button onClick={() => window.open(`https://wa.me/?text=Hi, your rent of ₹${paymentLinkModal.tenant.rentAmount || '---'} is due. Pay here: ${generatedLink}`, '_blank')} className="flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 text-sm font-medium text-green-400 transition-all">
+                                    Share on WhatsApp
                                 </button>
                             </div>
-
-                            {/* Info */}
-                            <div className="bg-blue-500/5 p-4 rounded-xl border border-blue-500/10 text-xs text-gray-400 space-y-1.5">
-                                <p><strong className="text-blue-400">How it works:</strong></p>
-                                <p>1. Share the link or QR with your tenant.</p>
-                                <p>2. Tenant opens the link to see amount due and your payout details.</p>
-                                <p>3. Tenant pays via preferred method and uploads reference/screenshot.</p>
-                                <p>4. Status automatically updates to Paid.</p>
-                            </div>
-
-                            <button onClick={closePaymentLinkModal} className="w-full py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5 transition-all">
-                                Done
-                            </button>
                         </div>
                     </div>
                 </div>

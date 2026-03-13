@@ -22,7 +22,7 @@ export default function PaymentsPage() {
                 `"${p.date || 'N/A'}"`,
                 `"${p.status || 'Pending'}"`,
                 `"${p.method || 'Direct'}"`,
-                `"${p.id || 'N/A'}"`,
+                `"${p.transaction_ref || p.id || 'N/A'}"`,
                 `"${p.date ? new Date(p.date).toLocaleString('default', { month: 'long', year: 'numeric' }) : 'N/A'}"`
             ].join(','))
         ].join('\n');
