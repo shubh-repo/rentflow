@@ -8,32 +8,34 @@ const razorpay = new Razorpay({
 
 export async function POST(req: Request) {
     try {
-        const { tenantId, amount, customerEmail, customerPhone } = await req.json();
+        const { planId, amount, customerEmail, planName, isLandlordPlan } = await req.json();
 
-        if (!tenantId || !amount) {
+        if (!amount || (!planId && !planName)) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
 
-        // 1. Create a Plan dynamically (or assume standard pre-created plan if amount is fixed)
-        // Razorpay requires a Plan before a Subscription. 
-        // For SaaS, usually plans are created once, but for custom property rents,
-        // we must create a Plan dynamically per tenant's rent amount.
+        // 1. Create a Plan dynamically
+        // Note: In a real prod environment, you'd pre-create these in Razorpay Dashboard
         const plan = await razorpay.plans.create({
             period: "monthly",
             interval: 1,
             item: {
-                name: `Rent AutoPay for ${tenantId}`,
+                name: planName || `RentFlow ${planId} Plan`,
                 amount: amount * 100, // paise
                 currency: "INR",
-                description: "Monthly rent auto-deduction"
+                description: isLandlordPlan ? `RentFlow SaaS Subscription` : `Rent AutoPay for Tenant`
             }
         });
 
-        // 2. Create the Subscription attached to the new Plan
+        // 2. Create the Subscription
         const subscription = await razorpay.subscriptions.create({
             plan_id: plan.id,
-            customer_notify: 1, // Razorpay sends notification
-            total_count: 60, // 5 years mandate
+            customer_notify: 1,
+            total_count: 12, // 1 year for landlord plans
+            notes: {
+                planId: planId,
+                isLandlordPlan: isLandlordPlan ? "true" : "false"
+            }
         });
 
         return NextResponse.json({

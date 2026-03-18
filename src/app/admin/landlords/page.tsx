@@ -2,14 +2,42 @@
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { supabase } from '@/lib/supabase';
-import { toast } from 'react-hot-toast';
+import { toast } from 'sonner';
 import { Users, Search, ShieldAlert, ShieldCheck, MoreVertical, Building2, CreditCard, ChevronDown } from 'lucide-react';
 import { useMock } from '@/lib/MockContext';
 
 export default function LandlordsPage() {
-    const { allLandlords, updateLandlordPlan, toggleLandlordBlock } = useMock();
+    const { allLandlords, updateLandlordPlan, toggleLandlordBlock, toggleLandlordVerification } = useMock();
     const [search, setSearch] = useState("");
     const [loadingId, setLoadingId] = useState<string | null>(null);
+    const [selectedUser, setSelectedUser] = useState<any>(null);
+    const [drawerData, setDrawerData] = useState<{ tenants: any[], properties: any[] }>({ tenants: [], properties: [] });
+    const [loadingDrawer, setLoadingDrawer] = useState(false);
+
+    useEffect(() => {
+        if (selectedUser?.id) {
+            const fetchDetails = async () => {
+                setLoadingDrawer(true);
+                try {
+                    const [tenantsRes, propertiesRes] = await Promise.all([
+                        supabase.from('tenants').select('*').eq('landlord_id', selectedUser.id),
+                        supabase.from('properties').select('*').eq('owner_id', selectedUser.id)
+                    ]);
+                    setDrawerData({
+                        tenants: tenantsRes.data || [],
+                        properties: propertiesRes.data || []
+                    });
+                } catch (err) {
+                    console.error("Failed to fetch landlord details:", err);
+                } finally {
+                    setLoadingDrawer(false);
+                }
+            };
+            fetchDetails();
+        } else {
+            setDrawerData({ tenants: [], properties: [] });
+        }
+    }, [selectedUser]);
 
     const filteredLandlords = allLandlords.filter(l => 
         l.name.toLowerCase().includes(search.toLowerCase()) || 
@@ -42,12 +70,7 @@ export default function LandlordsPage() {
     const handleVerify = async (id: string, verify: boolean, email: string, name: string) => {
         setLoadingId(id);
         try {
-            const { error } = await supabase
-                .from('profiles')
-                .update({ is_verified: verify })
-                .eq('owner_id', id);
-            
-            if (error) throw error;
+            await toggleLandlordVerification(id, verify);
             
             if (verify) {
                 // Send automated email notification
@@ -72,7 +95,6 @@ export default function LandlordsPage() {
             }
 
             toast.success(verify ? "Landlord Verified & Notified" : "Verification Revoked");
-            // Local refresh logic would go here
         } catch (err) {
             toast.error("Verification update failed");
         } finally {
@@ -122,7 +144,10 @@ export default function LandlordsPage() {
                                     <td className="p-4 text-center">
                                         <span className="text-xs font-bold text-gray-500">{i + 1}.</span>
                                     </td>
-                                    <td className="p-4 bg-white/[0.03] rounded-l-3xl border-l border-t border-b border-white/5 group-hover/row:bg-purple-500/15 group-hover/row:border-purple-500/30 transition-all duration-500">
+                                    <td 
+                                        className="p-4 bg-white/[0.03] rounded-l-3xl border-l border-t border-b border-white/5 group-hover/row:bg-purple-500/15 group-hover/row:border-purple-500/30 transition-all duration-500 cursor-pointer"
+                                        onClick={() => setSelectedUser(l)}
+                                    >
                                         <div className="flex items-center gap-4">
                                             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500/20 to-indigo-600/20 flex items-center justify-center p-[1px] shadow-lg">
                                                 <div className="w-full h-full rounded-full bg-[#0A0A0F] overflow-hidden ring-1 ring-white/10">
@@ -131,7 +156,7 @@ export default function LandlordsPage() {
                                             </div>
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <p className="text-[13px] font-bold text-white tracking-tight">{l.name}</p>
+                                                    <p className="text-[13px] font-bold text-white tracking-tight group-hover/row:text-purple-300 transition-colors">{l.name}</p>
                                                     {l.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />}
                                                 </div>
                                                 <p className="text-[10px] font-bold text-gray-500 font-mono tracking-tighter uppercase">{l.email}</p>
@@ -140,9 +165,9 @@ export default function LandlordsPage() {
                                     </td>
                                     <td className="p-4 bg-white/[0.03] border-t border-b border-white/5 group-hover/row:bg-purple-500/15 transition-all duration-500">
                                         <div className="flex flex-col">
-                                            <span className="text-[11px] text-gray-400 font-bold uppercase tracking-tight">{l.lastLogin || '2 Hours Ago'}</span>
-                                            <span className="text-[9px] text-gray-600 font-black flex items-center gap-1 uppercase tracking-widest">
-                                                <Building2 className="w-3 h-3" /> {l.tenantCount} tenants
+                                            <span className="text-[11px] text-gray-400 font-bold uppercase tracking-tight">{l.lastLogin ? new Date(l.lastLogin).toLocaleDateString() : 'Active Recently'}</span>
+                                            <span className="text-[9px] text-gray-600 font-black flex items-center gap-1 uppercase tracking-widest mt-1">
+                                                <Building2 className="w-3 h-3" /> View Profile
                                             </span>
                                         </div>
                                     </td>
@@ -215,6 +240,111 @@ export default function LandlordsPage() {
                     </table>
                 </div>
             </div>
+
+            {/* Profile Drawer */}
+            {selectedUser && (
+                <>
+                    <div className="fixed inset-0 bg-black/60 z-[9998] backdrop-blur-sm" onClick={() => setSelectedUser(null)} />
+                    <div className="fixed top-0 right-0 h-full w-[400px] max-w-[calc(100vw-32px)] glass-card bg-[#111118] border-l border-white/10 shadow-2xl z-[9999] animate-in slide-in-from-right duration-300 flex flex-col">
+                        <div className="p-6 border-b border-white/5 flex items-start justify-between bg-white/[0.02]">
+                            <div>
+                                <h3 className="text-xl font-bold text-white tracking-tight">Landlord Profile</h3>
+                                <p className="text-xs text-gray-500 uppercase tracking-widest mt-1">Detailed Info</p>
+                            </div>
+                            <button onClick={() => setSelectedUser(null)} className="text-gray-400 hover:text-white p-2 hover:bg-white/5 rounded-lg transition-colors focus:outline-none">
+                                <span className="sr-only">Close</span>
+                                ✕
+                            </button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto w-full p-6 space-y-6">
+                            <div className="flex items-center gap-4">
+                                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-500/20 to-indigo-600/20 flex items-center justify-center p-[2px] shadow-lg">
+                                    <div className="w-full h-full rounded-full overflow-hidden bg-[#0A0A0F]">
+                                        <img src={`https://ui-avatars.com/api/?name=${selectedUser.name}&background=random`} alt={selectedUser.name} className="w-full h-full object-cover" />
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="text-lg font-bold text-white">{selectedUser.name}</p>
+                                    <p className="text-xs text-gray-400 font-mono mt-1">{selectedUser.email}</p>
+                                    {selectedUser.phone && <p className="text-xs text-gray-500 mt-0.5">{selectedUser.phone}</p>}
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="p-4 rounded-xl bg-white/[0.03] border border-white/5 shadow-inner">
+                                    <p className="text-[10px] uppercase text-gray-500 tracking-widest font-bold mb-1 flex items-center gap-1.5"><Building2 className="w-3 h-3"/> Properties</p>
+                                    <p className="text-xl font-black text-white">{loadingDrawer ? '...' : drawerData.properties.length}</p>
+                                </div>
+                                <div className="p-4 rounded-xl bg-white/[0.03] border border-white/5 shadow-inner">
+                                    <p className="text-[10px] uppercase text-gray-500 tracking-widest font-bold mb-1 flex items-center gap-1.5"><Users className="w-3 h-3"/> Tenants</p>
+                                    <p className="text-xl font-black text-purple-400">{loadingDrawer ? '...' : drawerData.tenants.length}</p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 gap-4">
+                                <div className="p-4 rounded-xl bg-white/[0.03] border border-white/5 shadow-inner">
+                                    <p className="text-[10px] uppercase text-gray-500 tracking-widest font-bold mb-1 flex items-center gap-1.5"><CreditCard className="w-3 h-3"/> Plan</p>
+                                    <p className="text-base font-black text-purple-400">{selectedUser.plan}</p>
+                                </div>
+                            </div>
+                            
+                            {/* Detailed Lists */}
+                            {!loadingDrawer && (
+                                <div className="space-y-4 pt-4 border-t border-white/5">
+                                    <div>
+                                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Properties ({drawerData.properties.length})</h4>
+                                        <div className="space-y-2">
+                                            {drawerData.properties.slice(0, 5).map(p => (
+                                                <div key={p.id} className="text-sm text-gray-200 bg-white/5 rounded-lg px-3 py-2 flex items-center justify-between">
+                                                    <span>{p.name}</span>
+                                                    <span className="text-xs text-gray-500">{p.type}</span>
+                                                </div>
+                                            ))}
+                                            {drawerData.properties.length > 5 && <p className="text-xs text-gray-500 italic pl-2">+ {drawerData.properties.length - 5} more...</p>}
+                                            {drawerData.properties.length === 0 && <p className="text-xs text-gray-600 italic">No properties added yet.</p>}
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 mt-4">Tenants ({drawerData.tenants.length})</h4>
+                                        <div className="space-y-2">
+                                            {drawerData.tenants.slice(0, 5).map(t => (
+                                                <div key={t.id} className="text-sm text-gray-200 bg-white/5 rounded-lg px-3 py-2 flex items-center justify-between">
+                                                    <span>{t.name}</span>
+                                                    <span className="text-xs text-gray-500">{t.contact || t.email}</span>
+                                                </div>
+                                            ))}
+                                            {drawerData.tenants.length > 5 && <p className="text-xs text-gray-500 italic pl-2">+ {drawerData.tenants.length - 5} more...</p>}
+                                            {drawerData.tenants.length === 0 && <p className="text-xs text-gray-600 italic">No active tenants.</p>}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="space-y-4 pt-4 border-t border-white/5">
+                                <div className="flex justify-between items-center py-2">
+                                    <span className="text-sm font-medium text-gray-400">Account Status</span>
+                                    <span className={`text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-md ${selectedUser.isBlocked ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-green-500/10 text-green-400 border border-green-500/20'}`}>
+                                        {selectedUser.isBlocked ? 'Restricted' : 'Active'}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between items-center py-2">
+                                    <span className="text-sm font-medium text-gray-400">Verification</span>
+                                    <span className={`text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-md flex items-center gap-1 ${selectedUser.isVerified ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-gray-500/10 text-gray-400 border border-gray-500/20'}`}>
+                                        {selectedUser.isVerified ? <><ShieldCheck className="w-3 h-3"/> Verified</> : 'Pending'}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between items-center py-2">
+                                    <span className="text-sm font-medium text-gray-400">Activity Level</span>
+                                    <span className="text-xs font-bold text-white bg-white/5 px-3 py-1 rounded-full uppercase tracking-wider">{selectedUser.engagementStatus || 'High'}</span>
+                                </div>
+                                <div className="flex justify-between items-center py-2">
+                                    <span className="text-sm font-medium text-gray-400">Joined</span>
+                                    <span className="text-xs font-bold text-gray-300 bg-white/5 px-3 py-1 rounded-full">{selectedUser.joinedDate || 'N/A'}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </>
+            )}
         </div>
     );
 }

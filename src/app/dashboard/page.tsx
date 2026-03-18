@@ -1,16 +1,15 @@
 "use client";
+import { useState, useEffect } from 'react';
 import { StatsCard } from '@/components/Dashboard/StatsCard';
 import { Button } from '@/components/ui/Button';
-import { Building2, Users, CreditCard, AlertCircle, Plus, UserPlus, ArrowRight, CheckCircle2, XCircle } from 'lucide-react';
+import { Building2, Users, CreditCard, AlertCircle, Plus, UserPlus, ArrowRight, CheckCircle2, XCircle, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useMock } from '@/lib/MockContext';
-
-
-
+import { toast } from 'sonner';
 
 
 export default function DashboardPage() {
-    const { properties, tenants, payments } = useMock();
+    const { properties, tenants, payments, utilityReadings, addUtilityReading } = useMock();
 
     const paidTenants = tenants.filter(t => t.rentStatus === 'Paid').length;
     const pendingTenants = tenants.filter(t => t.rentStatus === 'Pending' || !t.rentStatus).length;
@@ -18,6 +17,52 @@ export default function DashboardPage() {
 
     const healthPercentage = tenants.length > 0 ? Math.round((paidTenants / tenants.length) * 100) : 100;
     const dashOffset = 163 - (163 * healthPercentage / 100);
+
+    // Electricity Tracker State
+    const [selectedTenantId, setSelectedTenantId] = useState('');
+    const [readings, setReadings] = useState({ prev: 0, current: 0, rate: 8 });
+    const [savingUtility, setSavingUtility] = useState(false);
+    const electricityBill = Math.max(0, (readings.current - readings.prev) * readings.rate);
+
+    // Auto-fill previous reading when tenant changes
+    useEffect(() => {
+        if (selectedTenantId && utilityReadings.length > 0) {
+            const lastReading = utilityReadings.find(r => r.tenant_id === selectedTenantId);
+            if (lastReading) {
+                setReadings(prev => ({ ...prev, prev: lastReading.curr_reading }));
+            } else {
+                setReadings(prev => ({ ...prev, prev: 0 }));
+            }
+        }
+    }, [selectedTenantId, utilityReadings]);
+
+    const handleAddToRent = async () => {
+        if (!selectedTenantId) {
+            toast.error("Please select a tenant first");
+            return;
+        }
+        if (readings.current <= readings.prev) {
+            toast.error("Current reading must be greater than previous reading");
+            return;
+        }
+        setSavingUtility(true);
+        try {
+            const tenant = tenants.find(t => t.id === selectedTenantId);
+            await addUtilityReading({
+                tenant_id: selectedTenantId,
+                property_id: tenant?.property_id || undefined,
+                prev_reading: readings.prev,
+                curr_reading: readings.current,
+                rate_per_unit: readings.rate,
+            });
+            setReadings({ prev: readings.current, current: 0, rate: readings.rate });
+        } catch (err) {
+            toast.error("Failed to save utility reading");
+        } finally {
+            setSavingUtility(false);
+        }
+    };
+
 
     return (
         <div className="relative z-10 animate-in">
@@ -67,6 +112,11 @@ export default function DashboardPage() {
                                         <td className="p-5 text-sm text-gray-400">{p.property}</td>
                                         <td className="p-5">
                                             <div className="text-sm font-bold text-white tracking-wide">{p.amount}</div>
+                                            {p.status === 'Late' && (
+                                                <div className="text-[10px] text-red-500 font-black uppercase mt-1 tracking-tighter italic animate-pulse">
+                                                    + ₹500 LATE FEE ADDED
+                                                </div>
+                                            )}
                                             {p.platformFee > 0 && (
                                                 <div className="text-xs text-red-400 mt-1 font-medium">-₹{p.platformFee} Fee</div>
                                             )}
@@ -125,6 +175,79 @@ export default function DashboardPage() {
                                 );
                             })}
                         </div>
+                    </div>
+
+                    {/* Electricity/Utility Tracker */}
+                    <div className="glass-card rounded-2xl p-6 border-l-4 border-orange-500 bg-orange-500/5 group shadow-xl">
+                        <div className="flex items-center gap-3 mb-5">
+                            <div className="p-2.5 rounded-xl bg-orange-500/10 border border-orange-500/20">
+                                <Zap className="w-5 h-5 text-orange-500" />
+                            </div>
+                            <h3 className="text-sm font-black text-white uppercase tracking-widest italic group-hover:text-orange-400 transition-colors">Utility Tracker</h3>
+                        </div>
+
+                        {/* Tenant Selector */}
+                        <div className="mb-4">
+                            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-1.5">Select Tenant</label>
+                            <select
+                                value={selectedTenantId}
+                                onChange={(e) => setSelectedTenantId(e.target.value)}
+                                className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 appearance-none"
+                            >
+                                <option value="" className="bg-[#111] text-gray-400">— Choose tenant —</option>
+                                {tenants.map(t => (
+                                    <option key={t.id} value={t.id} className="bg-[#111] text-white">{t.name} — {t.property}</option>
+                                ))}
+                            </select>
+                        </div>
+                        
+                        <div className="grid grid-cols-2 gap-4 mb-5">
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Prev Reading</label>
+                                <input 
+                                    type="number" 
+                                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-sm font-bold text-white/60 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                                    value={readings.prev}
+                                    readOnly
+                                    title="Auto-filled from last reading"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Curr Reading</label>
+                                <input 
+                                    type="number" 
+                                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                                    value={readings.current || ''}
+                                    onChange={(e) => setReadings({...readings, current: Number(e.target.value)})}
+                                    placeholder="Enter reading"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="p-5 rounded-2xl bg-[#0A0A10]/60 border border-white/5 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold text-gray-500 uppercase">Per Unit Rate (₹)</span>
+                                <input 
+                                    type="number"
+                                    className="w-16 bg-transparent border-none text-right font-black text-orange-400 focus:outline-none"
+                                    value={readings.rate}
+                                    onChange={(e) => setReadings({...readings, rate: Number(e.target.value)})}
+                                />
+                            </div>
+                            <div className="h-px bg-white/5" />
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold text-white uppercase">Total Bill</span>
+                                <span className="text-2xl font-black text-white italic drop-shadow-[0_0_10px_rgba(255,255,255,0.2)]">₹{electricityBill.toLocaleString()}</span>
+                            </div>
+                        </div>
+
+                        <button
+                            onClick={handleAddToRent}
+                            disabled={savingUtility || !selectedTenantId || readings.current <= readings.prev}
+                            className="w-full mt-5 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 text-[11px] font-black text-white uppercase tracking-[0.2em] shadow-lg shadow-orange-900/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                        >
+                            {savingUtility ? 'Saving...' : 'Save & Add to Rent'}
+                        </button>
                     </div>
 
                     {/* Portfolio Health */}

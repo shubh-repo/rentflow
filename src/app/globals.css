@@ -218,3 +218,25 @@ body {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* Logo Glow Pulse */
+@keyframes purpleGlowPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 10px rgba(217, 70, 239, 0.6));
+  }
+  50% {
+    filter: drop-shadow(0 0 25px rgba(217, 70, 239, 1)) drop-shadow(0 0 50px rgba(139, 92, 246, 0.6));
+  }
+}
+
+.logo-glow-pulse {
+  animation: purpleGlowPulse 2.5s ease-in-out infinite;
+}
+
+/* Partially Paid Status */
+.status-partial {
+  color: #818CF8;
+  background: rgba(129, 140, 248, 0.15);
+  border: 1px solid rgba(129, 140, 248, 0.3);
+  box-shadow: 0 0 10px rgba(129, 140, 248, 0.1);
+}

@@ -1,16 +1,14 @@
 "use client";
-import { Users, Building2, CreditCard, Settings, LayoutDashboard, HelpCircle, LogOut, Menu, X, Search } from 'lucide-react';
+import { Users, Building2, CreditCard, Settings, LayoutDashboard, HelpCircle, LogOut, Menu, X, Search, ShieldCheck, Megaphone, Bell } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 const adminNav = [
     { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/admin/users', label: 'Users', icon: Users },
-    { href: '/admin/properties', label: 'Properties', icon: Building2 },
-    { href: '/admin/transactions', label: 'Transactions', icon: CreditCard },
     { href: '/admin/landlords', label: 'Landlords', icon: Users },
-    { href: '/admin/tenants', label: 'Tenants', icon: Users },
+    { href: '/admin/verifications', label: 'Verifications', icon: ShieldCheck },
+    { href: '/admin/broadcast', label: 'Broadcast', icon: Megaphone },
     { href: '/admin/support', label: 'Support', icon: HelpCircle },
     { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
@@ -29,9 +27,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
 
             <div className="px-6 py-2 flex items-center gap-3">
-                <div className="w-8 h-8 flex flex-shrink-0 items-center justify-center p-1.5 bg-gradient-to-br from-purple-500 to-blue-600 rounded-lg shadow-lg shadow-purple-500/20">
-                    <img src="/logo.png" alt="Logo" className="w-full h-full object-contain invert opacity-90" />
-                </div>
+                <img src="/logo.png" alt="Logo" className="h-12 w-auto object-contain invert opacity-90" />
                 <span className="font-bold text-lg text-white/90 tracking-tight">Super Admin</span>
             </div>
 
@@ -39,15 +35,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {adminNav.map(item => {
                     const active = pathname === item.href || (item.href !== '/admin' && pathname?.startsWith(item.href));
                     return (
-                        <Link 
-                            key={item.href} 
-                            href={item.href} 
-                            onClick={() => setMobOpen(false)} 
-                            className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 group ${
-                                active 
-                                ? 'bg-white/10 text-white border border-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.2)] backdrop-blur-md' 
-                                : 'text-gray-400 hover:text-gray-200 hover:bg-white/5 border border-transparent'
-                            }`}
+                        <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setMobOpen(false)}
+                            className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 group ${active
+                                    ? 'bg-white/10 text-white border border-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.2)] backdrop-blur-md'
+                                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/5 border border-transparent'
+                                }`}
                         >
                             <item.icon className={`w-4 h-4 transition-colors ${active ? 'text-white' : 'text-gray-500 group-hover:text-gray-300'}`} />
                             {item.label}
@@ -80,7 +75,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             {/* Mobile Sidebar Overlay */}
             {mobOpen && (
-                <div 
+                <div
                     className="fixed inset-0 bg-black/60 backdrop-blur-md z-40 lg:hidden transition-all duration-500"
                     onClick={() => setMobOpen(false)}
                 />
@@ -97,18 +92,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <div className="lg:hidden w-10" /> {/* Spacer for mobile menu button */}
                         <h2 className="text-xl font-bold text-white tracking-tight">Dashboard Overview</h2>
                     </div>
-                    
+
                     <div className="flex items-center gap-6">
                         <div className="flex items-center gap-2 pr-6 border-r border-white/5">
                             <button className="p-2.5 rounded-xl bg-white/[0.03] text-gray-400 hover:text-white transition-all hover:bg-white/5 group relative">
                                 <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-[#0A0A0F] shadow-[0_0_10px_rgba(239,68,68,0.5)]" />
-                                <Menu className="w-4.5 h-4.5 group-hover:scale-110 transition-transform" />
+                                <Bell className="w-4.5 h-4.5 group-hover:scale-110 transition-transform" />
                             </button>
                             <button className="p-2.5 rounded-xl bg-white/[0.03] text-gray-400 hover:text-white transition-all hover:bg-white/5 group">
                                 <Search className="w-4.5 h-4.5 group-hover:scale-110 transition-transform" />
                             </button>
                         </div>
-                        
+
                         <div className="flex items-center gap-4">
                             <div className="text-right hidden md:block">
                                 <p className="text-[13px] font-bold text-white tracking-tight">Welcome, Admin!</p>

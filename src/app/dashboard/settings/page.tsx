@@ -1,5 +1,6 @@
 "use client";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/lib/AuthContext';
 import { useMock } from '@/lib/MockContext';
@@ -12,8 +13,46 @@ export default function SettingsPage() {
     const inputClass = "w-full px-4 py-3 bg-transparent border border-white/5 rounded-lg text-sm text-white placeholder-gray-600 focus:outline-none focus:border-purple-500/50 transition-colors";
 
     // States for inputs to make them editable
-    const [profile, setProfile] = useState({ name: 'Ananya Sharma', email: user?.email || '', phone: '+91 98765 43210' });
-    const [security, setSecurity] = useState({ current: '', new: '', confirm: '' });
+    const [profile, setProfile] = useState({ 
+        name: user?.user_metadata?.full_name || user?.user_metadata?.name || 'Owner', 
+        email: user?.email || '', 
+        phone: user?.user_metadata?.phone || '+91' 
+    });
+    const [isSaving, setIsSaving] = useState(false);
+    const [currentPassword, setCurrentPassword] = useState('');
+    const { updateProfileSetting } = useMock();
+
+    const handleSaveProfile = async () => {
+        if (!currentPassword) {
+            toast.error("Please confirm your current password to save changes.");
+            return;
+        }
+        
+        setIsSaving(true);
+        try {
+            // Verify password using native auth method
+            const { error: authError } = await supabase.auth.signInWithPassword({ 
+                email: user?.email || '', 
+                password: currentPassword 
+            });
+            
+            if (authError) throw new Error("Invalid current password");
+
+            // Update owner name and phone in Supabase via MockContext helper or directly
+            await supabase.from('owners').upsert({
+                id: user?.id,
+                name: profile.name,
+                phone: profile.phone,
+                email: profile.email
+            });
+            toast.success("Profile updated successfully!");
+            setCurrentPassword(''); // Clear the password after successful save
+        } catch (err: any) {
+            toast.error(err.message || "Failed to update profile.");
+        } finally {
+            setIsSaving(false);
+        }
+    };
     const [payout, setPayout] = useState({ holderName: '', accountNo: '', confirmAccountNo: '', ifsc: '', phone: '', upiStr: '' });
     const [payoutStatus, setPayoutStatus] = useState({ isLinked: false, error: '', successMessage: '' });
     const [payoutStep, setPayoutStep] = useState(1);
@@ -75,7 +114,22 @@ export default function SettingsPage() {
                             <div><label className="text-sm text-gray-400 mb-1.5 block">Email</label><input type="email" value={profile.email} onChange={e => setProfile({ ...profile, email: e.target.value })} className={inputClass} /></div>
                         </div>
                         <div><label className="text-sm text-gray-400 mb-1.5 block">Phone</label><input type="tel" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} className={inputClass} /></div>
-                        <Button size="md" onClick={() => alert("Profile updated!")}>Save Changes</Button>
+                        
+                        <div className="pt-4 border-t border-white/5 mt-4">
+                            <label className="text-sm font-bold text-red-400 mb-1.5 block">Confirm Current Password *</label>
+                            <p className="text-xs text-gray-500 mb-3">Required to apply changes to your profile details to prevent unauthorized modifications.</p>
+                            <input 
+                                type="password" 
+                                value={currentPassword} 
+                                onChange={e => setCurrentPassword(e.target.value)} 
+                                placeholder="Enter your current password" 
+                                className={inputClass} 
+                            />
+                        </div>
+
+                        <Button size="md" onClick={handleSaveProfile} disabled={isSaving}>
+                            {isSaving ? 'Saving...' : 'Save Changes'}
+                        </Button>
                     </div>
                 </div>
 

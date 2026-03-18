@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Send, Megaphone, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { toast } from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export function BroadcastForm() {
     const [title, setTitle] = useState('');

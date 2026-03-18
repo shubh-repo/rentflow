@@ -8,63 +8,81 @@ import { TrendingUp, Users, CreditCard, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AdminPage() {
-    const { adminData, systemConfig } = useMock();
-    const [stats, setStats] = useState({
-        totalRevenue: 0,
+    const { adminStats, globalSettings } = useMock();
+    const [pendingTickets, setPendingTickets] = useState(0);
+    const [realStats, setRealStats] = useState({
+        grossVolume: 0,
+        platformFees: 0,
         subscriptionRevenue: 0,
-        platformFeeRevenue: 0,
-        pendingTickets: 0,
-        revenueGrowth: 12.5,
-        loading: true
+        totalEarnings: 0
     });
+    const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        async function fetchRealStats() {
+        async function fetchRealAdminData() {
+            setIsLoading(true);
             try {
-                // Fetch Platform Fees (from actual tenant payments)
-                const { data: payments } = await supabase.from('payments').select('platform_fee');
+                // 1. Fetch Gross Rent & Platform Fees (from payments)
+                const { data: payData } = await supabase
+                    .from('payments')
+                    .select('amount, platform_fee')
+                    .eq('status', 'Completed');
                 
-                // Fetch Subscription Revenue (from Landlord plan upgrades)
-                const { data: subPayments } = await supabase.from('subscription_payments').select('amount');
+                const volume = (payData || []).reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+                const fees = (payData || []).reduce((acc, p) => acc + (p.platform_fee || 0), 0);
+
+                // 2. Fetch Subscription Revenue
+                const { data: subData } = await supabase
+                    .from('subscription_payments')
+                    .select('amount')
+                    .eq('status', 'Completed');
                 
-                // Fetch pending tickets count
-                const { count: ticketCount } = await supabase
+                const subs = (subData || []).reduce((acc, s) => acc + (s.amount || 0), 0);
+
+                setRealStats({
+                    grossVolume: volume,
+                    platformFees: fees,
+                    subscriptionRevenue: subs,
+                    totalEarnings: fees + subs
+                });
+
+                // 3. Pending Tickets
+                const { count } = await supabase
                     .from('support_tickets')
                     .select('*', { count: 'exact', head: true })
                     .eq('status', 'Open');
+                setPendingTickets(count || 0);
 
-                const platformFeeTotal = (payments || []).reduce((acc, curr) => acc + (curr.platform_fee || 0), 0);
-                const subscriptionTotal = (subPayments || []).reduce((acc, curr) => acc + (curr.amount || 0), 0);
-                
-                setStats({
-                    totalRevenue: platformFeeTotal + subscriptionTotal,
-                    subscriptionRevenue: subscriptionTotal,
-                    platformFeeRevenue: platformFeeTotal,
-                    pendingTickets: ticketCount || 0,
-                    revenueGrowth: 14.8, // Example growth
-                    loading: false
-                });
             } catch (err) {
-                console.error("Dashboard fetch error:", err);
+                console.error("Dashboard real fetch error:", err);
+            } finally {
+                setIsLoading(false);
             }
         }
-        fetchRealStats();
+        fetchRealAdminData();
     }, []);
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
             {/* Stats Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
                 <StatsCard 
-                    title="Platform Revenue" 
-                    value={`₹${stats.totalRevenue.toLocaleString()}`} 
+                    title="Gross Rent Processed" 
+                    value={`₹${realStats.grossVolume.toLocaleString()}`} 
+                    icon={<CreditCard className="w-5 h-5" />} 
+                    color="blue" 
+                    trend={{ value: `Overall Volume`, isPositive: true }} 
+                />
+                <StatsCard 
+                    title="RentFlow Earnings" 
+                    value={`₹${realStats.totalEarnings.toLocaleString()}`} 
                     icon={<TrendingUp className="w-5 h-5 transition-transform group-hover:scale-110" />} 
                     color="green" 
-                    trend={{ value: `+${stats.revenueGrowth}%`, isPositive: true }} 
+                    trend={{ value: `Total Rev`, isPositive: true }} 
                 />
-                <StatsCard title="Total Landlords" value={adminData.totalLandlords} icon={<Users className="w-5 h-5 transition-transform group-hover:scale-110" />} color="purple" trend={{ value: "Verified Profiles", isPositive: true }} />
-                <StatsCard title="Active Tenants" value={adminData.totalTenants} icon={<CreditCard className="w-5 h-5 transition-transform group-hover:scale-110" />} color="blue" trend={{ value: "Managed", isPositive: true }} />
-                <StatsCard title="Pending Tickets" value={stats.pendingTickets} icon={<AlertCircle className="w-5 h-5 transition-transform group-hover:scale-110" />} color="orange" trend={{ value: "Awaiting Reply", isPositive: false }} />
+                <StatsCard title="Total Landlords" value={adminStats.totalLandlords} icon={<Users className="w-5 h-5" />} color="purple" trend={{ value: "Verified Profiles", isPositive: true }} />
+                <StatsCard title="Active Tenants" value={adminStats.totalTenants} icon={<Users className="w-5 h-5" />} color="orange" trend={{ value: "Active Users", isPositive: true }} />
+                <StatsCard title="Pending Tickets" value={pendingTickets} icon={<AlertCircle className="w-5 h-5" />} color="red" trend={{ value: "Support Desk", isPositive: false }} />
             </div>
 
             <div className="grid md:grid-cols-3 gap-8">
@@ -77,12 +95,12 @@ export default function AdminPage() {
                             <div className="mt-4 flex gap-8">
                                 <div>
                                     <p className="text-[9px] font-black text-purple-400 uppercase tracking-widest">Subscription Rev</p>
-                                    <p className="text-lg font-black text-white italic">₹{stats.subscriptionRevenue.toLocaleString()} <span className="text-[10px] text-gray-600 not-italic ml-1">PLANS</span></p>
+                                    <p className="text-lg font-black text-white italic">₹{realStats.subscriptionRevenue.toLocaleString()} <span className="text-[10px] text-gray-600 not-italic ml-1">PLANS</span></p>
                                 </div>
                                 <div className="w-px h-10 bg-white/5" />
                                 <div>
                                     <p className="text-[9px] font-black text-blue-400 uppercase tracking-widest">Platform Fees</p>
-                                    <p className="text-lg font-black text-white italic">₹{stats.platformFeeRevenue.toLocaleString()} <span className="text-[10px] text-gray-600 not-italic ml-1">FEE</span></p>
+                                    <p className="text-lg font-black text-white italic">₹{realStats.platformFees.toLocaleString()} <span className="text-[10px] text-gray-600 not-italic ml-1">FEE</span></p>
                                 </div>
                             </div>
                         </div>
@@ -90,10 +108,10 @@ export default function AdminPage() {
                              <div className="w-24 h-24 rounded-full border-[6px] border-white/5 flex items-center justify-center relative">
                                 <svg className="w-full h-full -rotate-90">
                                     <circle cx="48" cy="48" r="42" fill="none" stroke="currentColor" strokeWidth="6" className="text-white/5" />
-                                    <circle cx="48" cy="48" r="42" fill="none" stroke="currentColor" strokeWidth="6" strokeDasharray="264" strokeDashoffset={264 - (264 * (stats.platformFeeRevenue / (stats.totalRevenue || 1)))} className="text-blue-500 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
+                                    <circle cx="48" cy="48" r="42" fill="none" stroke="currentColor" strokeWidth="6" strokeDasharray="264" strokeDashoffset={264 - (264 * (realStats.platformFees / (realStats.totalEarnings || 1)))} className="text-blue-500 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
                                 </svg>
                                 <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-white">
-                                    {Math.round((stats.platformFeeRevenue / (stats.totalRevenue || 1)) * 100)}%
+                                    {Math.round((realStats.platformFees / (realStats.totalEarnings || 1)) * 100)}%
                                 </span>
                              </div>
                         </div>
@@ -185,7 +203,7 @@ export default function AdminPage() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {adminData.recentLandlords.map((l: any, i: number) => (
+                                    {adminStats.recentLandlords?.map((l: any, i: number) => (
                                         <tr key={i} className="group/row transition-all duration-300">
                                             <td className="p-4 text-center">
                                                 <span className="text-[10px] font-black text-gray-600 uppercase tracking-tighter">{i + 1}.</span>
@@ -209,7 +227,7 @@ export default function AdminPage() {
                                                 i === 1 ? 'group-hover/row:bg-blue-500/15 group-hover/row:border-blue-500/30' :
                                                 'group-hover/row:bg-white/10'
                                             }`}>
-                                                <span className="text-[12px] text-gray-400 font-bold tracking-tight uppercase">{l.property || "Skyline Apartments"}</span>
+                                                <span className="text-[12px] text-gray-400 font-bold tracking-tight uppercase">{l.propertyCount || 0} Properties</span>
                                             </td>
                                             <td className={`p-4 bg-white/[0.03] border-t border-b border-white/5 transition-all duration-500 ${
                                                 i === 0 ? 'group-hover/row:bg-purple-500/15 group-hover/row:border-purple-500/30' : 

@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Script from "next/script";
 import { Button } from "@/components/ui/Button";
 import { CheckCircle2, ArrowLeft, CreditCard, AlertCircle } from "lucide-react";
 import { useMock } from "@/lib/MockContext";
@@ -9,7 +8,9 @@ import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { PLANS } from "@/lib/constants";
 import type { PlanId, Plan } from "@/lib/constants";
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { toast } from 'sonner';
 
 const billingPeriods = [
     { id: 1,  months: 1,  label: "1 Month",   discount: 0,    tag: "" },
@@ -18,21 +19,65 @@ const billingPeriods = [
     { id: 12, months: 12, label: "Annually",  discount: 0.10, tag: "Save 10%" },
 ];
 
-export default function PlansOnboardingPage() {
+export default function PlansPage() {
+    return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="w-10 h-10 border-4 border-purple-500/30 border-t-purple-500 rounded-full animate-spin" /></div>}>
+            <PlansOnboardingPage />
+        </Suspense>
+    );
+}
+
+function PlansOnboardingPage() {
     const router = useRouter();
-    const { upgradePlan } = useMock();
-    const { user } = useAuth();
+    const searchParams = useSearchParams();
+    const { user, loading: authLoading } = useAuth();
+    const { userPlan, isLoadingData, upgradePlan } = useMock();
     const [isLoading, setIsLoading] = useState(false);
     const [billingPeriod, setBillingPeriod] = useState(billingPeriods[0]);
     const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
     const [paymentStatus, setPaymentStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
     const [errorMessage, setErrorMessage] = useState("");
 
+    useEffect(() => {
+        if (authLoading || isLoadingData) return;
+        
+        const planParam = searchParams.get('plan');
+        if (user && !planParam && userPlan && userPlan !== "Free" && !checkoutPlan) {
+            router.push('/dashboard');
+            return;
+        }
+
+        if (planParam) {
+            const foundPlan = PLANS.find(p => p.name.toLowerCase() === planParam.toLowerCase());
+            if (foundPlan) {
+                if (foundPlan.planId === "Free") {
+                    handleSelectPlan(foundPlan);
+                } else {
+                    setCheckoutPlan(foundPlan);
+                }
+            }
+        }
+    }, [searchParams, authLoading, isLoadingData, user, userPlan, checkoutPlan]);
+
+    if (authLoading || (user && isLoadingData)) {
+        return (
+            <div className="min-h-screen bg-[#0a0a10] flex items-center justify-center">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="w-12 h-12 border-4 border-purple-500/30 border-t-purple-500 rounded-full animate-spin" />
+                    <p className="text-gray-400 font-medium">Loading your profile...</p>
+                </div>
+            </div>
+        );
+    }
+
     const handleSelectPlan = (plan: Plan) => {
         if (plan.planId === "Free") {
             setIsLoading(true);
             upgradePlan("Free").then(() => {
                 setTimeout(() => router.push('/dashboard'), 800);
+            }).catch(err => {
+                console.error("Upgrade failed:", err);
+                setIsLoading(false);
             });
         } else {
             setCheckoutPlan(plan);
@@ -49,36 +94,55 @@ export default function PlansOnboardingPage() {
         const total = Math.round(subtotal * (1 - billingPeriod.discount));
 
         try {
-            // 1. Create order on server
-            const res = await fetch("/api/razorpay/create-order", {
+            // 1. Create subscription on server
+            const res = await fetch("/api/razorpay/create-subscription", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ amount: total, planName: checkoutPlan.name }),
+                body: JSON.stringify({ 
+                    amount: total, 
+                    planId: checkoutPlan.planId,
+                    planName: checkoutPlan.name,
+                    isLandlordPlan: true,
+                    customerEmail: user.email 
+                }),
             });
-            const orderData = await res.json();
-            if (!res.ok || !orderData.orderId) throw new Error(orderData.error || "Failed to create order");
+            const subData = await res.json();
+            if (!res.ok || !subData.subscriptionId) throw new Error(subData.error || "Failed to create subscription");
 
             // 2. Open Razorpay Checkout
-            const rzpKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+            // @ts-ignore
+            if (typeof window === 'undefined' || typeof window.Razorpay !== 'function') {
+                throw new Error("Razorpay SDK is still loading. Please wait a moment and try again.");
+            }
+
+            const rzpKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_YourKeyHere";
             const options = {
                 key: rzpKeyId,
-                amount: orderData.amount,
-                currency: orderData.currency,
+                subscription_id: subData.subscriptionId,
                 name: "RentFlow",
                 description: `${checkoutPlan.name} Plan - ${billingPeriod.label}`,
-                order_id: orderData.orderId,
                 prefill: { email: user.email },
                 theme: { color: "#7c3aed" },
                 handler: async (response: any) => {
-                    // 3. On success: update plan in Supabase + context
                     try {
+                        // Update profile plan
                         await upgradePlan(checkoutPlan.planId);
+
+                        // Log the payment
+                        await supabase.from('subscription_payments').insert([{
+                            owner_id: user.id,
+                            plan: checkoutPlan.planId,
+                            amount: total,
+                            status: 'Completed'
+                        }]);
+
                         setPaymentStatus("success");
-                        setTimeout(() => router.push('/dashboard'), 1800);
+                        toast.success(`Welcome to ${checkoutPlan.name}! Your account is active.`);
+                        setTimeout(() => router.push('/dashboard'), 2000);
                     } catch (err) {
                         console.error("Plan upgrade error:", err);
                         setPaymentStatus("error");
-                        setErrorMessage("Payment succeeded but plan upgrade failed. Please contact support.");
+                        setErrorMessage("Payment succeeded but plan activation failed. Please contact support.");
                     }
                 },
                 modal: {
@@ -88,17 +152,19 @@ export default function PlansOnboardingPage() {
                 },
             };
 
-            // @ts-ignore — Razorpay loaded via Script tag
+            // @ts-ignore
             const rzp = new window.Razorpay(options);
             rzp.on("payment.failed", (response: any) => {
                 setPaymentStatus("error");
                 setErrorMessage(response.error?.description || "Payment failed. Please try again.");
+                toast.error("Payment failed. Please try again.");
             });
             rzp.open();
         } catch (err: any) {
             console.error("Razorpay error:", err);
             setPaymentStatus("error");
             setErrorMessage(err.message || "Something went wrong. Please try again.");
+            toast.error(err.message || "Something went wrong.");
         }
     };
 
@@ -110,8 +176,7 @@ export default function PlansOnboardingPage() {
 
         return (
             <div className="min-h-screen bg-[#0a0a10] text-gray-200 overflow-hidden relative pb-20 pt-16 flex items-center justify-center">
-                <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="beforeInteractive" />
-                <div className="bg-blob blob-purple w-[600px] h-[600px] absolute top-[-20%] left-1/2 -translate-x-1/2 opacity-30 pointer-events-none" />
+            <div className="bg-blob blob-purple w-[600px] h-[600px] absolute top-[-20%] left-1/2 -translate-x-1/2 opacity-30 pointer-events-none" />
 
                 <div className="w-full max-w-md relative z-10 mx-auto px-4">
                     <button onClick={() => setCheckoutPlan(null)} className="flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-6 transition-colors group">
@@ -217,10 +282,8 @@ export default function PlansOnboardingPage() {
         );
     }
 
-    // ── Plans List View ──────────────────────────────────────────
     return (
         <div className="min-h-screen bg-[#0a0a10] text-gray-200 overflow-hidden relative pb-20 pt-16">
-            <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="beforeInteractive" />
             <div className="bg-blob blob-purple w-[600px] h-[600px] absolute top-[-20%] left-1/2 -translate-x-1/2 opacity-30 pointer-events-none" />
 
             <div className="max-w-6xl mx-auto px-4 relative z-10 animate-in fade-in slide-in-from-bottom-8 duration-700">

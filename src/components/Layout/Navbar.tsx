@@ -13,9 +13,7 @@ export function Navbar() {
                 <div className="flex justify-between items-center h-20">
                     <div className="flex items-center gap-3">
                         <Link href="/" className="flex items-center gap-3">
-                            <div className="w-10 h-10 flex flex-shrink-0 items-center justify-center">
-                                <img src="/logo.png" alt="RentFlow Logo" className="w-full h-full object-contain drop-shadow-[0_0_12px_rgba(217,70,239,0.5)]" />
-                            </div>
+                            <img src="/logo.png" alt="RentFlow Logo" className="h-16 w-auto object-contain logo-glow-pulse" />
                             <span className="font-bold text-xl tracking-tight text-white hover:text-purple-300 transition-colors">RentFlow</span>
                         </Link>
                     </div>

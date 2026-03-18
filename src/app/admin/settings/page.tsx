@@ -4,14 +4,14 @@ import { Settings as SettingsIcon, Shield, Bell as BellIcon, Database, AlertTria
 import { useMock } from '@/lib/MockContext';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { toast } from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export default function AdminSettingsPage() {
-    const { systemConfig: mockConfig, updateGlobalConfig } = useMock();
+    const { globalSettings, updateGlobalSettings } = useMock();
     const [config, setConfig] = useState({
-        autopay_fee: mockConfig.autopay_fee,
-        payment_link_fee: mockConfig.payment_link_fee,
-        maintenance_mode: mockConfig.maintenance_mode,
+        free_plan_fee: globalSettings.free_plan_fee,
+        pro_plan_fee: globalSettings.pro_plan_fee,
+        maintenance_mode: globalSettings.maintenance_mode,
     });
     const [loading, setLoading] = useState(false);
     const [initialLoading, setInitialLoading] = useState(true);
@@ -26,9 +26,9 @@ export default function AdminSettingsPage() {
                 
                 if (data) {
                     setConfig({
-                        autopay_fee: data.autopay_fee ?? mockConfig.autopay_fee,
-                        payment_link_fee: data.payment_link_fee ?? mockConfig.payment_link_fee,
-                        maintenance_mode: data.maintenance_mode ?? mockConfig.maintenance_mode,
+                        free_plan_fee: data.autopay_fee ?? globalSettings.free_plan_fee,
+                        pro_plan_fee: data.payment_link_fee ?? globalSettings.pro_plan_fee,
+                        maintenance_mode: data.maintenance_mode ?? globalSettings.maintenance_mode,
                     });
                 }
             } catch (err) {
@@ -38,7 +38,7 @@ export default function AdminSettingsPage() {
             }
         };
         fetchConfig();
-    }, [mockConfig]);
+    }, [globalSettings]);
 
     const handleSave = async () => {
         setLoading(true);
@@ -46,16 +46,16 @@ export default function AdminSettingsPage() {
             const { error } = await supabase
                 .from('system_config')
                 .upsert({ 
-                    id: 1, 
-                    autopay_fee: Number(config.autopay_fee),
-                    payment_link_fee: Number(config.payment_link_fee),
+                    id: 'global', 
+                    autopay_fee: Number(config.free_plan_fee),
+                    payment_link_fee: Number(config.pro_plan_fee),
                     maintenance_mode: config.maintenance_mode,
                     updated_at: new Date().toISOString()
                 }, { onConflict: 'id' });
 
             if (error) throw error;
             
-            await updateGlobalConfig(config);
+            await updateGlobalSettings(config);
             toast.success("Settings updated successfully!");
         } catch (err) {
             console.error("Failed to update settings:", err);
@@ -86,32 +86,32 @@ export default function AdminSettingsPage() {
                         
                         <div className="grid sm:grid-cols-2 gap-10 mb-10">
                             <div className="space-y-4">
-                                <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.25em] ml-2">AutoPay Processing Fee</label>
+                                <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.25em] ml-2">Free Plan Flat Fee (₹)</label>
                                 <div className="relative group/input">
                                     <span className="absolute left-6 top-1/2 -translate-y-1/2 text-purple-500 font-black text-xl italic drop-shadow-[0_0_8px_rgba(168,85,247,0.4)]">₹</span>
                                     <input 
                                         type="number" 
-                                        value={config.autopay_fee}
-                                        onChange={(e) => setConfig(prev => ({ ...prev, autopay_fee: Number(e.target.value) }))}
+                                        value={config.free_plan_fee}
+                                        onChange={(e) => setConfig(prev => ({ ...prev, free_plan_fee: Number(e.target.value) }))}
                                         className="w-full pl-12 pr-6 py-4 bg-white/[0.03] border border-white/10 rounded-[22px] text-xl font-black text-white focus:outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500/40 backdrop-blur-3xl transition-all shadow-inner italic" 
                                         disabled={initialLoading || loading}
                                     />
                                 </div>
-                                <p className="text-[10px] text-gray-600 font-bold px-2 leading-relaxed tracking-wider uppercase">Platform cut per direct debit transaction.</p>
+                                <p className="text-[10px] text-gray-600 font-bold px-2 leading-relaxed tracking-wider uppercase">Platform cut for Free plan users per transaction.</p>
                             </div>
                             <div className="space-y-4">
-                                <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.25em] ml-2">Payment Link Service Fee</label>
+                                <label className="text-[10px] font-black text-gray-500 uppercase tracking-[0.25em] ml-2">Pro Plan Flat Fee (₹)</label>
                                 <div className="relative group/input">
                                     <span className="absolute left-6 top-1/2 -translate-y-1/2 text-blue-500 font-black text-xl italic drop-shadow-[0_0_8px_rgba(59,130,246,0.4)]">₹</span>
                                     <input 
                                         type="number" 
-                                        value={config.payment_link_fee}
-                                        onChange={(e) => setConfig(prev => ({ ...prev, payment_link_fee: Number(e.target.value) }))}
+                                        value={config.pro_plan_fee}
+                                        onChange={(e) => setConfig(prev => ({ ...prev, pro_plan_fee: Number(e.target.value) }))}
                                         className="w-full pl-12 pr-6 py-4 bg-white/[0.03] border border-white/10 rounded-[22px] text-xl font-black text-white focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500/40 backdrop-blur-3xl transition-all shadow-inner italic" 
                                         disabled={initialLoading || loading}
                                     />
                                 </div>
-                                <p className="text-[10px] text-gray-600 font-bold px-2 leading-relaxed tracking-wider uppercase">Service fee for manual payment link processing.</p>
+                                <p className="text-[10px] text-gray-600 font-bold px-2 leading-relaxed tracking-wider uppercase">Platform cut for Pro plan users per transaction.</p>
                             </div>
                         </div>
 

@@ -191,13 +191,13 @@ export default function Home() {
                   ))}
                 </ul>
                 {user ? (
-                  <Link href="/onboarding/plans">
+                  <Link href={`/onboarding/plans${plan.name !== "Free" ? `?plan=${plan.name}` : ""}`}>
                     <Button fullWidth size="lg" variant={i === 1 ? "primary" : "secondary"} className="text-sm sm:text-base cursor-pointer">
                       {plan.name === "Free" ? "Go to Dashboard" : plan.buttonText}
                     </Button>
                   </Link>
                 ) : (
-                  <Link href="/auth/signup">
+                  <Link href={`/auth/signup?plan=${plan.name}`}>
                     <Button fullWidth size="lg" variant={i === 1 ? "primary" : "secondary"} className="text-sm sm:text-base cursor-pointer">
                       {plan.buttonText}
                     </Button>
@@ -225,16 +225,14 @@ export default function Home() {
       <footer className="border-t border-white/5 py-12 bg-[#05050B]/80 backdrop-blur-md relative z-10">
         <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-fuchsia-600 flex items-center justify-center shadow-[0_0_15px_rgba(217,70,239,0.3)]">
-              <span className="text-white font-bold text-lg">R</span>
-            </div>
+            <img src="/logo.png" alt="RentFlow Logo" className="h-16 w-auto object-contain logo-glow-pulse" />
             <span className="font-bold text-xl text-white tracking-wide">RentFlow</span>
           </div>
-          <div className="flex gap-8 text-sm text-gray-500 font-medium">
-            <span className="hover:text-purple-400 cursor-pointer transition-colors">Features</span>
-            <span className="hover:text-purple-400 cursor-pointer transition-colors">Pricing</span>
-            <span className="hover:text-purple-400 cursor-pointer transition-colors">Privacy</span>
-            <span className="hover:text-purple-400 cursor-pointer transition-colors">Terms</span>
+          <div className="flex gap-8 text-sm text-gray-500 font-medium items-center">
+            <Link href="/#features" className="hover:text-purple-400 cursor-pointer transition-colors">Features</Link>
+            <Link href="/#pricing" className="hover:text-purple-400 cursor-pointer transition-colors">Pricing</Link>
+            <Link href="/auth/login" className="hover:text-purple-400 cursor-pointer transition-colors">Login</Link>
+            <Link href="/auth/signup" className="hover:text-purple-400 cursor-pointer transition-colors">Sign Up</Link>
           </div>
           <p className="text-gray-600 text-sm">© 2026 RentFlow. All rights reserved.</p>
         </div>

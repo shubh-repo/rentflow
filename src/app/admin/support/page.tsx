@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useMock } from '@/lib/MockContext';
 import { supabase } from '@/lib/supabase';
-import { toast } from 'react-hot-toast';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { HelpCircle, Search, Clock, CheckCircle2, AlertCircle, MessageSquare, Send, X, Loader2, Mail, ArrowUpRight } from 'lucide-react';
 
